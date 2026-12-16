@@ -17,7 +17,7 @@
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,.tile:focus-visible{outline:3px solid var(--offer);outline-offset:2px}
 
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:.4rem;padding:calc(env(safe-area-inset-top,0px) + .55rem) 1rem .55rem;background:var(--brand);color:var(--brand-ink)}
@@ -79,6 +79,7 @@ dialog h2{margin:0;font-size:1.15rem}
 dialog h2:focus{outline:none}
 .dh{display:flex;align-items:center;justify-content:space-between}
 label{display:grid;gap:.3rem;font-size:.85rem;color:var(--muted)}
+label textarea{width:100%;min-height:50vh;padding:.65rem .8rem;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px;resize:vertical}
 label input,label select{width:100%;padding:.65rem .8rem;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
 label.ck{display:flex;align-items:center;gap:.5rem;color:var(--ink);min-height:44px}
 label.ck input{width:1.25rem;height:1.25rem}
@@ -124,7 +125,14 @@ label.chip{display:inline-flex}
 .prod .row2{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem}
 .badge{display:inline-block;font-size:.72rem;font-weight:750;border-radius:999px;padding:.1rem .5rem;margin-inline-start:.3rem;vertical-align:middle;background:var(--line);color:var(--ink)}
 .badge.bien{background:#16a34a;color:#fff}.badge.regular{background:var(--offer);color:#1f1300}.badge.evitar{background:var(--danger);color:#fff}
-.stk{display:grid;gap:.8rem}.mb{margin-bottom:.4rem!important}
+.stk{display:grid;gap:.8rem}
+.menu{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.2rem .9rem;margin:.6rem 0}
+.menu summary{cursor:pointer;font-weight:650;padding:.6rem 0;min-height:44px;display:flex;align-items:center}
+.menu .day{border-top:1px solid var(--line);padding:.5rem 0;font-size:.9rem}
+.menu .day b{display:block;margin-bottom:.2rem}
+.menu dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.15rem .6rem;margin:0}
+.menu dt{color:var(--muted)}.menu dd{margin:0}
+.gen{background:var(--surface);border:1px dashed var(--accent,var(--line));border-radius:14px;padding:.8rem 1rem;margin:.6rem 0;font-size:.9rem}.mb{margin-bottom:.4rem!important}
 .subs:empty{display:none}
 .subs h3{font-size:.85rem;color:var(--muted);margin:0 0 .4rem}
 .subs .s{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.45rem 0;border-top:1px solid var(--line);font-size:.9rem}
@@ -137,6 +145,7 @@ label.chip{display:inline-flex}
 <section id="v-lists" hidden>
   <header class="top">
     <h1>🧺 Cesta</h1>
+    <button class="ib" type="button" id="diet-open" aria-label="Menú de la dieta" title="Menú de la dieta">🍽️</button>
     <a class="ib" href="#productos" aria-label="Mis productos" title="Mis productos">🏷️</a>
     <claude-people></claude-people>
     <claude-share></claude-share>
@@ -161,7 +170,7 @@ label.chip{display:inline-flex}
     </form>
     <ul class="sugg" id="sugg" hidden></ul>
   </div>
-  <div class="content" id="tiles"></div>
+  <div class="content"><div id="gen" class="gen" role="status" hidden></div><div id="l-menu"></div><div id="tiles"></div></div>
   <footer class="tot" id="totals"></footer>
 </section>
 
@@ -225,6 +234,10 @@ label.chip{display:inline-flex}
     <label>Presupuesto (€) <input id="ls-budget" name="budget" inputmode="decimal" placeholder="Opcional"></label>
     <div id="ls-tpl" class="stk">
       <label>Partir de <select id="ls-from"></select></label>
+      <div id="ls-gen" class="stk" hidden>
+        <label>Días <input id="ls-days" type="number" inputmode="numeric" min="1" max="7" value="3"></label>
+        <label>Preferencias para esta compra (opcional) <input id="ls-prefs" maxlength="300" placeholder="Sin salmón; comida 2 días fuera; ya tengo arroz"></label>
+      </div>
       <label class="ck"><input id="ls-prods" type="checkbox" checked> Cambiar cada artículo por mi producto escaneado, si tengo uno</label>
     </div>
     <label class="ck"><input id="ls-ask" name="ask" type="checkbox"> Pedir el precio al marcar como comprado (este dispositivo)</label>
@@ -232,6 +245,15 @@ label.chip{display:inline-flex}
       <button class="btn dan" type="button" id="ls-del" hidden>Borrar lista</button>
       <button class="btn pri" type="submit">Guardar</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="d-diet">
+  <form id="f-diet" method="dialog">
+    <div class="dh"><h2 tabindex="-1" autofocus>Menú de la dieta</h2><button class="ib" type="button" data-close aria-label="Cerrar">✕</button></div>
+    <p class="mut">Claude usa este texto para generar las listas. Si te cambian la dieta, pega aquí la nueva.</p>
+    <label>Menú <textarea id="diet-text" maxlength="60000"></textarea></label>
+    <div class="acts"><button class="btn pri" type="submit">Guardar</button></div>
   </form>
 </dialog>
 
@@ -470,6 +492,10 @@ function renderList(listId, list) {
   document.title = `${list.name} · Cesta`;
   $('l-title').innerHTML = `${esc(list.name)}${list.store ? `<span class="sub">${esc(list.store)}</span>` : ''}`;
   const its = itemsOf(listId);
+  renderMenu(list);
+  const g = GEN.get(listId);
+  $('gen').hidden = !g;
+  if (g) $('gen').innerHTML = g.error ? `${esc(g.error)} <button class="btn sm" type="button" id="gen-retry">Reintentar</button>` : esc(g.msg);
   const pending = its.filter((i) => !i.checked);
   const done = its.filter((i) => i.checked).sort((a, b) => (b.checkedAt || 0) - (a.checkedAt || 0));
   const groups = CATS.map((c) => ({ c, items: pending.filter((i) => (CAT.has(i.category) ? i.category : 'otros') === c.id) }))
@@ -722,10 +748,13 @@ function openList(list) {
   $('ls-tpl').hidden = !!list;
   if (!list) {
     const ls = [...S.lists.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-    $('ls-from').innerHTML = '<option value="">Lista vacía</option>' +
+    $('ls-from').innerHTML = '<option value="__diet">🍽️ Generar con Claude desde el menú de la dieta</option><option value="">Lista vacía</option>' +
       ls.map((l) => `<option value="${esc(l.id)}">${esc(l.name)} (${itemsOf(l.id).length})</option>`).join('');
-    $('ls-from').value = ls[0]?.id || '';
+    $('ls-from').value = '__diet';
     $('ls-prods').checked = true;
+    $('ls-gen').hidden = false;
+    if (!$('ls-name').value) $('ls-name').value = `Dieta – ${$('ls-days').value} días`;
+    if (!$('ls-store').value) $('ls-store').value = 'Tesco Douglas';
   }
   $('d-list').showModal();
 }
@@ -746,7 +775,8 @@ $('f-list').addEventListener('submit', async (e) => {
     const useProds = $('ls-prods').checked;
     try { await write(`lists/${id}`, (ref) => ref.set({ ...data, createdAt: Date.now() })); } catch { return; }
     location.hash = id;
-    if (from) copyItems(from, id, useProds);
+    if (from === '__diet') generateFromDiet(id, { days: clampDays($('ls-days').value), prefs: $('ls-prefs').value.trim().slice(0, 300), useProds });
+    else if (from) copyItems(from, id, useProds);
   }
 });
 $('ls-del').addEventListener('click', async () => {
@@ -1253,6 +1283,119 @@ $('prods').addEventListener('click', (e) => {
   if (add) { const p = S.products.get(add.dataset.add); if (p && S.lastList) addProductToList(p, S.lastList); return; }
   const op = e.target.closest('[data-open]');
   if (op) { const p = S.products.get(op.dataset.open); if (p) openScan({ product: p }); }
+});
+
+
+// ---------- generar la lista desde el menú de la dieta ----------
+const GEN = new Map(); // listId → { msg, error, opts }
+const clampDays = (v) => Math.min(7, Math.max(1, Math.round(Number(v) || 3)));
+const MEALS = [['desayuno', 'Desayuno'], ['media', 'Media mañana'], ['comida', 'Comida'], ['merienda', 'Merienda'], ['cena', 'Cena']];
+
+async function loadDiet() {
+  try { const snap = await S.db.doc('config/diet').get(); return snap.exists ? String(snap.data().text || '') : ''; } catch { return ''; }
+}
+$('diet-open').addEventListener('click', async () => {
+  $('diet-text').value = await loadDiet();
+  $('d-diet').showModal();
+});
+$('f-diet').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('diet-text').value.trim();
+  $('d-diet').close();
+  await write('config/diet', (ref) => ref.set({ text, updatedAt: Date.now() })).catch(() => {});
+  toast('Menú guardado');
+});
+$('ls-from').addEventListener('change', () => {
+  const gen = $('ls-from').value === '__diet';
+  $('ls-gen').hidden = !gen;
+  if (gen && !$('ls-name').value) $('ls-name').value = `Dieta – ${$('ls-days').value} días`;
+});
+$('ls-days').addEventListener('input', () => {
+  if (/^Dieta – \d+ días$/.test($('ls-name').value)) $('ls-name').value = `Dieta – ${clampDays($('ls-days').value)} días`;
+});
+
+function renderMenu(list) {
+  const m = Array.isArray(list.menu) ? list.menu : [];
+  const open = $('l-menu').querySelector('details')?.open;
+  $('l-menu').innerHTML = m.length ? `<details class="menu"${open ? ' open' : ''}><summary>🍽️ Menú de ${m.length} día(s)</summary>
+    ${m.map((d, n) => `<div class="day"><b>Día ${n + 1}</b><dl>${MEALS.filter(([k]) => d[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(d[k])}</dd>`).join('')}</dl></div>`).join('')}
+    ${list.menuNote ? `<p class="mut">${esc(list.menuNote)}</p>` : ''}</details>` : '';
+}
+
+function genPrompt(diet, { days, prefs, useProds }) {
+  const prods = useProds ? [...S.products.values()].filter((p) => p.verdict?.fit !== 'evitar').map((p) => ({
+    id: p.id, producto: prodTitle(p), envase: p.size || '', sustituye_a: (p.substitutes || []).filter((x) => x.keep !== false).map((x) => x.for),
+  })) : [];
+  const known = [...S.catalog.values()].sort((a, b) => (b.timesBought || 0) - (a.timesBought || 0)).slice(0, 80).map((c) => c.name);
+  return `Eres un planificador de compras. Abajo está el documento de la dieta de la persona: para cada comida del día hay varias opciones con ingredientes y gramos.
+
+Tarea: planifica ${days} día(s) y calcula la lista de la compra para Tesco Irlanda.
+- Cada día: un desayuno, una media mañana, una comida, una merienda y una cena, elegidos de las opciones del documento. Varía las opciones entre días, pero reutiliza ingredientes para que la compra sea corta y no sobre comida perecedera.
+- Suma las cantidades de cada ingrediente de todos los días y conviértelas en lo que se compra: envases o piezas típicos de un supermercado irlandés (p. ej. «2 paquetes de 300 g», «6 huevos», «1 bote»).
+- Junta un mismo ingrediente en una sola línea. No incluyas sal, pimienta, especias secas, agua, café ni edulcorante, salvo que las preferencias digan lo contrario; el aceite de oliva sí.
+${prefs ? `- Preferencias de esta compra (tienen prioridad): ${prefs}\n` : ''}${prods.length ? `- La persona tiene PRODUCTOS GUARDADOS (abajo). Cuando un ingrediente se cubra con uno de ellos, usa ese producto: pon su "id" en "productId" y su nombre exacto en "name". Calcula "count" con el tamaño de su envase.\n` : ''}${known.length ? `- Si un artículo coincide con uno de los NOMBRES YA USADOS, escribe ese nombre exacto.\n` : ''}
+Responde SOLO con un objeto JSON:
+{"menu": [{"desayuno": "texto corto", "media": "…", "comida": "…", "merienda": "…", "cena": "…"}  (uno por día, ${days} en total)],
+ "items": [{"name": "nombre del artículo para la lista", "ingredient": "ingrediente tal como sale en la dieta", "amount": "cantidad a comprar en texto", "count": número de unidades o envases, "category": "uno de: ${CATS.map((c) => c.id).join(', ')}", "productId": "id de producto guardado o null", "note": "para qué platos, muy breve"}],
+ "note": "1 frase con cualquier aviso, o \\"\\""}
+${prods.length ? `\nPRODUCTOS GUARDADOS:\n${JSON.stringify(prods)}\n` : ''}${known.length ? `\nNOMBRES YA USADOS:\n${known.join(' | ')}\n` : ''}
+DOCUMENTO DE LA DIETA:
+${diet}`;
+}
+
+async function generateFromDiet(listId, opts) {
+  const set = (v) => { GEN.set(listId, { ...v, opts }); render(); };
+  set({ msg: `Claude está preparando el menú de ${opts.days} día(s) y la lista… puede tardar un minuto.` });
+  try {
+    const diet = await loadDiet();
+    if (!diet) {
+      GEN.delete(listId); render();
+      toast('Primero guarda el menú de la dieta (🍽️ en la pantalla principal)');
+      return;
+    }
+    const sample = await getSample();
+    if (!sample) throw { code: 'unavailable' };
+    const out = await sample.json(genPrompt(diet, opts));
+    const raw = Array.isArray(out?.items) ? out.items : [];
+    if (!raw.length) throw { code: 'invalid_json' };
+    const now = Date.now();
+    let fromProds = 0;
+    await Promise.all(raw.slice(0, 80).map((r, n) => {
+      const p = r?.productId && S.products.get(String(r.productId));
+      let name = String(r?.name || r?.ingredient || '').trim().slice(0, 120);
+      if (p) { name = prodTitle(p).slice(0, 120); fromProds++; }
+      if (!name) return null;
+      const key = nameKey(name);
+      const count = Math.min(99, Math.max(1, Math.round(Number(r?.count) || 1)));
+      const item = {
+        listId, name, nameKey: key, ingredient: String(r?.ingredient || name).slice(0, 120),
+        productId: p ? p.id : null, amount: String(r?.amount || '').slice(0, 60), count,
+        unitPrice: S.catalog.get(docId(key))?.lastPrice ?? null,
+        category: CAT.has(r?.category) ? r.category : (p && CAT.has(p.category) ? p.category : guessCat(key)),
+        note: String(r?.note || '').slice(0, 300), onOffer: false, checked: false, checkedAt: null, createdAt: now + n,
+      };
+      return write(`items/${newId('i')}`, (ref) => ref.set(item)).catch(() => {});
+    }));
+    const menu = (Array.isArray(out?.menu) ? out.menu : []).slice(0, 7).map((d) =>
+      Object.fromEntries(MEALS.map(([k]) => [k, String(d?.[k] || '').slice(0, 200)])));
+    await write(`lists/${listId}`, (ref) => ref.update({ menu, menuNote: String(out?.note || '').slice(0, 300), updatedAt: Date.now() })).catch(() => {});
+    GEN.delete(listId); render();
+    toast(`Lista preparada: ${raw.length} artículos${fromProds ? `, ${fromProds} con tus productos` : ''}`);
+  } catch (e) {
+    const msg = {
+      cancelled: 'Generación cancelada.', not_granted: 'No has permitido que la página use Claude.',
+      rate_limited: 'Has llegado al límite de uso de Claude. Prueba más tarde.', unavailable: 'Claude no está disponible en esta página.',
+      invalid_json: 'Claude no devolvió una lista válida.',
+    }[e?.code] || 'No se pudo generar la lista.';
+    set({ error: msg });
+  }
+}
+$('tiles').parentElement.addEventListener('click', (e) => {
+  if (!e.target.closest('#gen-retry')) return;
+  const listId = S.route?.list;
+  const g = GEN.get(listId);
+  if (g?.opts && !itemsOf(listId).length) generateFromDiet(listId, g.opts);
+  else GEN.delete(listId), render();
 });
 
 $('prods-back').addEventListener('click', (e) => { e.preventDefault(); location.hash = S.lastList && S.lists.has(S.lastList) ? S.lastList : ''; });
