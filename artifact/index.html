@@ -99,6 +99,35 @@ label.ck input{width:1.25rem;height:1.25rem}
 .toast{position:fixed;left:50%;bottom:calc(7rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);padding:.55rem 1rem;border-radius:999px;font-size:.92rem;display:flex;gap:.8rem;align-items:center;max-width:calc(100% - 2rem)}
 .toast button{border:0;background:transparent;color:var(--offer);font-weight:750;cursor:pointer;min-height:36px}
 @media(prefers-reduced-motion:reduce){.tile{transition:none}}
+
+/* ---------- Escáner y productos guardados ---------- */
+.filebtn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;color:var(--brand-ink)}
+.thumbs{display:flex;gap:.5rem;flex-wrap:wrap}
+.thumbs figure{position:relative;margin:0;width:88px;height:88px;border-radius:10px;overflow:hidden;background:var(--bg)}
+.thumbs img{width:100%;height:100%;object-fit:cover}
+.thumbs button{position:absolute;top:2px;right:2px;width:28px;height:28px;border:0;border-radius:50%;background:rgb(0 0 0/.55);color:#fff;cursor:pointer}
+.nut{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:.5rem}
+.nut label{font-size:.78rem}
+.nut input{padding:.5rem .6rem}
+.fit{border-radius:12px;padding:.7rem .85rem;font-size:.92rem;background:var(--bg);border-inline-start:5px solid var(--muted)}
+.fit.bien{border-color:#16a34a}.fit.regular{border-color:var(--offer)}.fit.evitar{border-color:var(--danger)}
+.fit b{display:block;margin-bottom:.15rem}
+.chips{display:flex;gap:.4rem;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:.35rem;border:1px solid var(--line);border-radius:999px;padding:.3rem .7rem;font-size:.85rem;background:var(--bg);color:var(--ink)}
+.chip input{width:1.1rem;height:1.1rem;margin:0}
+label.chip{display:inline-flex}
+.prod{display:grid;grid-template-columns:72px minmax(0,1fr);gap:.8rem;align-items:start}
+.prod .ph{width:72px;height:72px;border-radius:12px;background:var(--bg);display:grid;place-items:center;font-size:1.8rem;overflow:hidden}
+.prod .ph img{width:100%;height:100%;object-fit:cover}
+.prod h2{margin:0;font-size:1rem}
+.prod .nutline{font-size:.85rem;color:var(--muted);margin:.2rem 0 .4rem}
+.prod .row2{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem}
+.badge{display:inline-block;font-size:.72rem;font-weight:750;border-radius:999px;padding:.1rem .5rem;margin-inline-start:.3rem;vertical-align:middle;background:var(--line);color:var(--ink)}
+.badge.bien{background:#16a34a;color:#fff}.badge.regular{background:var(--offer);color:#1f1300}.badge.evitar{background:var(--danger);color:#fff}
+.stk{display:grid;gap:.8rem}.mb{margin-bottom:.4rem!important}
+.subs:empty{display:none}
+.subs h3{font-size:.85rem;color:var(--muted);margin:0 0 .4rem}
+.subs .s{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.45rem 0;border-top:1px solid var(--line);font-size:.9rem}
 </style>
 </head>
 <body>
@@ -108,6 +137,7 @@ label.ck input{width:1.25rem;height:1.25rem}
 <section id="v-lists" hidden>
   <header class="top">
     <h1>🧺 Cesta</h1>
+    <a class="ib" href="#productos" aria-label="Mis productos" title="Mis productos">🏷️</a>
     <claude-people></claude-people>
     <claude-share></claude-share>
   </header>
@@ -120,6 +150,7 @@ label.ck input{width:1.25rem;height:1.25rem}
   <header class="top">
     <a class="ib" href="#" id="back" aria-label="Volver a las listas">←</a>
     <h1 id="l-title"></h1>
+    <button class="ib scan-open" type="button" aria-label="Escanear producto" title="Escanear producto">📷</button>
     <button class="ib" id="copy-list" type="button" aria-label="Copiar lista como texto" title="Copiar como texto">⧉</button>
     <button class="ib" id="edit-list" type="button" aria-label="Ajustes de la lista" title="Ajustes">⚙︎</button>
   </header>
@@ -132,6 +163,16 @@ label.ck input{width:1.25rem;height:1.25rem}
   </div>
   <div class="content" id="tiles"></div>
   <footer class="tot" id="totals"></footer>
+</section>
+
+<!-- Vista: productos escaneados -->
+<section id="v-prods" hidden>
+  <header class="top">
+    <a class="ib" href="#" id="prods-back" aria-label="Volver">←</a>
+    <h1>Mis productos<span class="sub" id="prods-sub"></span></h1>
+    <button class="ib scan-open" type="button" aria-label="Escanear producto" title="Escanear producto">📷</button>
+  </header>
+  <div class="content"><div class="cards" id="prods"></div></div>
 </section>
 
 <p class="empty" id="loading">Cargando…</p>
@@ -151,6 +192,8 @@ label.ck input{width:1.25rem;height:1.25rem}
     </div>
     <label>Sección <select id="i-cat" name="cat"></select></label>
     <label>Nota <input id="i-note" name="note" maxlength="300" placeholder="Clubcard, marca…"></label>
+    <section class="subs" id="item-subs"></section>
+    <button class="btn" type="button" id="i-scan">📷 Escanear un sustituto de este producto</button>
     <section class="hist" id="hist"></section>
     <div class="acts">
       <button class="btn dan" type="button" id="i-del">Eliminar</button>
@@ -184,6 +227,47 @@ label.ck input{width:1.25rem;height:1.25rem}
     <div class="acts">
       <button class="btn dan" type="button" id="ls-del" hidden>Borrar lista</button>
       <button class="btn pri" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-scan">
+  <form id="f-scan" method="dialog">
+    <div class="dh"><h2 id="s-title" tabindex="-1" autofocus>Escanear producto</h2><button class="ib" type="button" data-close aria-label="Cerrar">✕</button></div>
+    <p class="mut" id="s-for" hidden></p>
+    <div id="s-step1">
+      <p class="mut">Haz o elige hasta 3 fotos: el envase por delante, el código de barras y la etiqueta nutricional.</p>
+      <label class="btn pri filebtn">📷 Añadir fotos<input id="s-files" type="file" accept="image/*" multiple hidden></label>
+    </div>
+    <div class="thumbs" id="s-thumbs"></div>
+    <p class="mut" id="s-status" role="status"></p>
+    <div id="s-step2" hidden>
+      <div class="stk">
+        <label>Nombre <input id="s-name" maxlength="120" required></label>
+        <div class="row">
+          <label>Marca <input id="s-brand" maxlength="80"></label>
+          <label class="nw">Tamaño <input id="s-size" maxlength="30" placeholder="120 g"></label>
+        </div>
+        <label>Código de barras <input id="s-barcode" inputmode="numeric" maxlength="20"></label>
+        <label>Sección <select id="s-cat"></select></label>
+        <div>
+          <p class="mut mb">Valores por 100 g / 100 ml</p>
+          <div class="nut" id="s-nut"></div>
+        </div>
+        <div class="fit" id="s-fit" hidden></div>
+        <div id="s-subs-wrap" hidden>
+          <p class="mut mb">Puede sustituir a…</p>
+          <div class="chips" id="s-subs"></div>
+        </div>
+        <label>Nota <input id="s-note" maxlength="300"></label>
+      </div>
+    </div>
+    <div class="acts">
+      <button class="btn dan" type="button" id="s-delete" hidden>Eliminar</button>
+      <button class="btn" type="button" id="s-manual">Rellenar a mano</button>
+      <button class="btn pri" type="button" id="s-analyze" disabled>Analizar</button>
+      <button class="btn" type="button" id="s-save" hidden>Guardar</button>
+      <button class="btn pri" type="submit" id="s-save-add" hidden>Guardar y añadir</button>
     </div>
   </form>
 </dialog>
@@ -289,7 +373,7 @@ function banner(msg) {
 // ---------- estado ----------
 const S = {
   db: null,
-  lists: new Map(), items: new Map(), catalog: new Map(),
+  lists: new Map(), items: new Map(), catalog: new Map(), products: new Map(), lastList: null,
   ready: { lists: false, items: false, catalog: false },
   route: null, editing: null, pricing: null, editingList: null,
   readOnly: false,
@@ -317,7 +401,7 @@ function write(path, fn) {
 // ---------- router (#l-xxxx abre una lista) ----------
 function route() {
   const h = location.hash.slice(1);
-  S.route = h ? { list: h } : null;
+  S.route = h === 'productos' ? { prods: true } : (h ? { list: h } : null);
   render();
 }
 
@@ -325,12 +409,15 @@ function route() {
 function render() {
   const allReady = S.ready.lists && S.ready.items;
   $('loading').hidden = allReady || !!S.lists.size;
-  if (!allReady && !S.lists.size) { $('v-lists').hidden = $('v-list').hidden = true; return; }
+  if (!allReady && !S.lists.size) { $('v-lists').hidden = $('v-list').hidden = $('v-prods').hidden = true; return; }
 
-  const list = S.route && S.lists.get(S.route.list);
-  $('v-lists').hidden = !!list;
+  const prods = !!S.route?.prods;
+  const list = !prods && S.route && S.lists.get(S.route.list);
+  $('v-lists').hidden = !!list || prods;
   $('v-list').hidden = !list;
-  if (list) renderList(S.route.list, list); else renderLists();
+  $('v-prods').hidden = !prods;
+  if (prods) renderProducts();
+  else if (list) { S.lastList = S.route.list; renderList(S.route.list, list); } else renderLists();
 }
 
 function itemsOf(listId) {
@@ -528,6 +615,7 @@ async function openItem(id) {
   $('i-cat').value = CAT.has(it.category) ? it.category : 'otros';
   $('i-note').value = it.note || '';
   $('hist').innerHTML = '';
+  renderItemSubs();
   $('d-item').showModal();
 
   try {
@@ -679,6 +767,404 @@ $('sugg').addEventListener('click', (e) => {
 document.addEventListener('click', (e) => { if (!e.target.closest('.add')) hideSugg(); });
 addEventListener('hashchange', route);
 
+// ---------- productos escaneados y sustitutos ----------
+// Ingredientes de la dieta con sus criterios: Claude elige entre ellos a quién puede sustituir un producto.
+const DIET = [
+  'Pan integral o de masa madre', 'Pan de molde integral', 'Pan de molde sin corteza', 'Pan de hamburguesa',
+  'Tortillas integrales mexicanas (wraps)', 'Pan tipo Wasa o tostadas integrales crujientes', 'Tortitas de arroz',
+  'Jamón serrano sin grasa visible', 'Pechuga de pavo en lonchas (>90% carne)', 'Fiambre de pechuga de pollo (>90% carne)',
+  'Jamón cocido extra', 'Lomo embuchado',
+  'Queso fresco tipo Burgos light / 0%', 'Queso Havarti light en lonchas', 'Queso cottage light', 'Requesón light',
+  'Queso mozzarella light rallado', 'Huevos', 'Leche desnatada', 'Yogur natural 0%', 'Leche evaporada',
+  'Proteína en polvo', 'Copos de avena', 'Crema de cacahuete 100%', 'Mermelada 0% azúcares', 'Miel', 'Nueces',
+  'Arroz', 'Macarrones / pasta', 'Fideos finos', 'Lentejas cocidas de bote', 'Atún al natural',
+  'Tomate frito', 'Tomate triturado natural', 'Crema de calabaza preparada', 'Caldo de pollo', 'Pisto de bote',
+  'Pimientos asados de bote', 'Judías verdes de bote o congeladas', 'Menestra de verduras congelada',
+  'Guisantes y zanahoria congelados', 'Pechuga de pollo', 'Contramuslo de pollo deshuesado sin piel',
+  'Pechuga de pavo fresca', 'Lomo de salmón', 'Carne picada de ternera magra', 'Filetes finos de ternera',
+  'Cinta de lomo de cerdo', 'Magro de cerdo', 'Aceite de oliva virgen extra', 'Aguacate o guacamole',
+  'Mayonesa light', 'Mostaza', 'Salsa de soja baja en sal', 'Kétchup sin azúcar',
+];
+const NUT = [
+  ['kcal', 'Energía (kcal)'], ['protein', 'Proteína (g)'], ['carbs', 'Hidratos (g)'], ['sugars', 'Azúcares (g)'],
+  ['fat', 'Grasa (g)'], ['satFat', 'Saturadas (g)'], ['fibre', 'Fibra (g)'], ['salt', 'Sal (g)'],
+];
+const FIT_LABEL = { bien: 'Encaja en tu dieta', regular: 'Con moderación', evitar: 'No encaja' };
+
+$('s-cat').innerHTML = $('i-cat').innerHTML;
+$('s-nut').innerHTML = NUT.map(([k, l]) => `<label>${l}<input id="n-${k}" inputmode="decimal"></label>`).join('');
+
+const SC = { files: [], urls: [], productId: null, forItem: null, analysis: null, ctl: null };
+let samplerP, assetsP, zxingP;
+const getSample = () => (samplerP ??= window.claude?.use?.('sample') ?? Promise.resolve(null));
+const getAssets = () => (assetsP ??= window.claude?.use?.('assets') ?? Promise.resolve(null));
+
+function loadZXing() {
+  zxingP ??= new Promise((resolve, reject) => {
+    if (window.ZXing) return resolve(window.ZXing);
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+    sc.onload = () => resolve(window.ZXing);
+    sc.onerror = () => { zxingP = null; reject(new Error('zxing')); };
+    document.head.append(sc);
+  });
+  return zxingP;
+}
+
+/** Reduce la foto (y la pasa a JPEG) para enviarla y guardarla sin gastar de más. */
+async function shrink(file, max = 1600) {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k);
+    c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close?.();
+    return await new Promise((r) => c.toBlob((b) => r(b || file), 'image/jpeg', 0.85));
+  } catch { return file; }
+}
+
+async function readBarcode(blobs) {
+  let Z;
+  try { Z = await loadZXing(); } catch { return ''; }
+  const hints = new Map();
+  hints.set(Z.DecodeHintType.TRY_HARDER, true);
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
+  const reader = new Z.BrowserMultiFormatReader(hints);
+  for (const b of blobs) {
+    const url = URL.createObjectURL(b);
+    try { return (await reader.decodeFromImageUrl(url)).getText(); } catch { /* sin código en esta foto */ } finally { URL.revokeObjectURL(url); }
+  }
+  return '';
+}
+
+const num = (v) => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.').replace(/[^\d.]/g, ''));
+  return Number.isFinite(n) ? Math.round(n * 10) / 10 : null;
+};
+const sig = (k) => String(k).split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+/** ¿El sustituto apunta a este artículo? Igualdad o palabras significativas compartidas. */
+function relates(forKey, itemKey) {
+  if (!forKey || !itemKey) return false;
+  if (forKey === itemKey || forKey.includes(itemKey) || itemKey.includes(forKey)) return true;
+  const a = new Set(sig(forKey));
+  return sig(itemKey).some((w) => a.has(w));
+}
+const prodTitle = (p) => [p.brand, p.name].filter(Boolean).join(' ');
+const nutLine = (p) => {
+  const n = p.per100 || {};
+  const parts = [n.kcal != null && `${n.kcal} kcal`, n.protein != null && `${n.protein} g prot.`,
+    n.carbs != null && `${n.carbs} g hidr.`, n.fat != null && `${n.fat} g grasa`].filter(Boolean);
+  return parts.length ? `${parts.join(' · ')} /100 g` : 'Sin datos nutricionales';
+};
+const photoUrl = (p) => (p.photos?.[0] ? `/_blob/${encodeURIComponent(p.photos[0])}` : '');
+
+function setStatus(t) { $('s-status').textContent = t || ''; }
+function renderThumbs() {
+  $('s-thumbs').innerHTML = SC.urls.map((u, n) => `<figure><img src="${esc(u)}" alt="Foto ${n + 1}">
+    <button type="button" data-rm="${n}" aria-label="Quitar foto">✕</button></figure>`).join('');
+  $('s-analyze').disabled = !SC.files.length;
+}
+function showStep(n) {
+  $('s-step1').hidden = n !== 1;
+  $('s-step2').hidden = n !== 2;
+  $('s-analyze').hidden = n !== 1;
+  $('s-manual').hidden = n !== 1;
+  $('s-save').hidden = n !== 2;
+  $('s-save-add').hidden = n !== 2;
+  $('s-delete').hidden = n !== 2 || !SC.productId;
+  const target = SC.forItem ? S.items.get(SC.forItem) : null;
+  $('s-save-add').textContent = target ? 'Guardar y usar en la lista' : (S.lastList && S.lists.has(S.lastList) ? 'Guardar y añadir a la lista' : 'Guardar');
+  $('s-save').hidden = n !== 2 || $('s-save-add').textContent === 'Guardar';
+}
+
+function fillForm(p) {
+  $('s-name').value = p.name || '';
+  $('s-brand').value = p.brand || '';
+  $('s-size').value = p.size || '';
+  $('s-barcode').value = p.barcode || '';
+  $('s-cat').value = CAT.has(p.category) ? p.category : guessCat(nameKey(p.name || ''));
+  for (const [k] of NUT) $(`n-${k}`).value = p.per100?.[k] ?? '';
+  $('s-note').value = p.note || '';
+  const fit = p.verdict;
+  $('s-fit').hidden = !fit?.fit;
+  if (fit?.fit) {
+    $('s-fit').className = `fit ${['bien', 'regular', 'evitar'].includes(fit.fit) ? fit.fit : ''}`;
+    $('s-fit').innerHTML = `<b>${esc(FIT_LABEL[fit.fit] || fit.fit)}</b>${esc(fit.text || '')}`;
+  }
+  const subs = p.substitutes || [];
+  $('s-subs-wrap').hidden = !subs.length;
+  $('s-subs').innerHTML = subs.map((x, n) => `<label class="chip" title="${esc(x.note || '')}">
+    <input type="checkbox" data-sub="${n}" ${x.keep === false ? '' : 'checked'}> ${esc(x.for)}</label>`).join('');
+  SC.analysis = p;
+}
+
+function openScan({ product = null, forItem = null } = {}) {
+  SC.ctl?.abort();
+  SC.urls.forEach((u) => URL.revokeObjectURL(u));
+  Object.assign(SC, { blobs: null, files: [], urls: [], productId: product?.id || null, forItem, analysis: null, ctl: null });
+  $('s-files').value = '';
+  setStatus('');
+  const target = forItem ? S.items.get(forItem) : null;
+  $('s-for').hidden = !target;
+  $('s-for').textContent = target ? `Buscando sustituto de: ${target.name}` : '';
+  $('s-title').textContent = product ? 'Producto guardado' : 'Escanear producto';
+  renderThumbs();
+  if (product) {
+    fillForm(product);
+    $('s-thumbs').innerHTML = (product.photos || []).map((id, n) =>
+      `<figure><img src="/_blob/${encodeURIComponent(id)}" alt="Foto ${n + 1}"></figure>`).join('');
+    showStep(2);
+  } else {
+    showStep(1);
+  }
+  if ($('d-item').open) $('d-item').close();
+  $('d-scan').showModal();
+}
+
+$('s-files').addEventListener('change', (e) => {
+  for (const f of [...e.target.files].slice(0, 3 - SC.files.length)) {
+    SC.files.push(f);
+    SC.urls.push(URL.createObjectURL(f));
+  }
+  e.target.value = '';
+  renderThumbs();
+});
+$('s-thumbs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rm]');
+  if (!b || $('s-step1').hidden) return;
+  const n = Number(b.dataset.rm);
+  URL.revokeObjectURL(SC.urls[n]);
+  SC.files.splice(n, 1);
+  SC.urls.splice(n, 1);
+  renderThumbs();
+});
+$('s-manual').addEventListener('click', () => { fillForm({}); showStep(2); $('s-name').focus(); });
+$('d-scan').addEventListener('close', () => { SC.ctl?.abort(); });
+
+function buildPrompt(barcode) {
+  const target = SC.forItem ? S.items.get(SC.forItem) : null;
+  const listNames = S.lastList ? itemsOf(S.lastList).map((i) => i.name) : [];
+  return `Eres un asistente de nutrición. Las fotos son de UN producto de supermercado (Tesco Irlanda): el envase, su código de barras y/o su etiqueta nutricional.
+
+Lee lo que se ve y compáralo con la dieta de abajo. Responde SOLO con un objeto JSON con esta forma exacta:
+{"name": "nombre del producto tal como aparece", "brand": "marca o \\"\\"", "size": "peso o volumen del envase, p. ej. \\"120 g\\", o \\"\\"",
+ "barcode": "dígitos del código de barras si se leen, si no \\"\\"",
+ "category": "uno de: ${CATS.map((c) => c.id).join(', ')}",
+ "per100": {"kcal": número|null, "protein": número|null, "carbs": número|null, "sugars": número|null, "fat": número|null, "satFat": número|null, "fibre": número|null, "salt": número|null},
+ "verdict": {"fit": "bien" | "regular" | "evitar", "text": "1 o 2 frases en español: por qué encaja o no en la dieta"},
+ "substitutes": [{"for": "texto EXACTO copiado de las listas de abajo", "note": "1 frase en español: cuánto usar para igualar la ración de la dieta (gramos) y en qué se diferencia"}]}
+
+Reglas:
+- Valores por 100 g (o 100 ml) de la etiqueta; números sin unidades; null si no se ve. No inventes valores.
+- Si solo hay valores por ración, conviértelos a 100 g usando el tamaño de ración que indique la etiqueta.
+- "substitutes": de 0 a 3 entradas, solo si el producto puede ocupar ese hueco con un perfil parecido (proteína, grasa, kcal). Copia el texto exacto.
+- La dieta busca proteína magra, poca grasa saturada y poco azúcar; para fiambres pide más de 90% de carne.
+${target ? `- Se busca concretamente un sustituto de «${target.name}»: valora ese primero.\n` : ''}${barcode ? `- Código de barras ya leído en la foto: ${barcode}\n` : ''}
+INGREDIENTES DE LA DIETA:
+${DIET.map((d) => `- ${d}`).join('\n')}
+${listNames.length ? `\nPRODUCTOS DE LA LISTA DE LA COMPRA ACTUAL:\n${listNames.map((d) => `- ${d}`).join('\n')}` : ''}`;
+}
+
+$('s-analyze').addEventListener('click', async () => {
+  if (!SC.files.length) return;
+  $('s-analyze').disabled = true;
+  try {
+    setStatus('Preparando fotos…');
+    const blobs = await Promise.all(SC.files.map((f) => shrink(f)));
+    setStatus('Leyendo el código de barras…');
+    const barcode = await readBarcode(blobs);
+    const known = barcode && [...S.products.values()].find((p) => p.barcode === barcode);
+    if (known) {
+      toast('Este producto ya estaba guardado');
+      return openScan({ product: known, forItem: SC.forItem });
+    }
+    const sample = await getSample();
+    const lim = sample && (await sample.limits().catch(() => null));
+    if (!sample || !lim?.images) {
+      setStatus(barcode ? `Código ${barcode}. Claude no puede leer fotos aquí: rellena los datos a mano.` : 'Claude no puede leer fotos aquí: rellena los datos a mano.');
+      fillForm({ barcode });
+      return showStep(2);
+    }
+    setStatus(`${barcode ? `Código ${barcode} leído. ` : ''}Claude está leyendo la etiqueta… (puede tardar un poco)`);
+    SC.ctl = new AbortController();
+    const out = await sample.json(buildPrompt(barcode), {
+      images: blobs.slice(0, lim.images.maxCount || 3), signal: SC.ctl.signal,
+    });
+    const per100 = {};
+    for (const [k] of NUT) per100[k] = num(out?.per100?.[k]);
+    const subs = (Array.isArray(out?.substitutes) ? out.substitutes : [])
+      .filter((x) => x && typeof x.for === 'string' && x.for.trim())
+      .slice(0, 3).map((x) => ({ for: x.for.trim().slice(0, 120), note: String(x.note || '').slice(0, 300) }));
+    fillForm({
+      name: String(out?.name || '').slice(0, 120), brand: String(out?.brand || '').slice(0, 80),
+      size: String(out?.size || '').slice(0, 30), barcode: barcode || String(out?.barcode || '').replace(/\D/g, '').slice(0, 20),
+      category: out?.category, per100,
+      verdict: out?.verdict && { fit: String(out.verdict.fit || ''), text: String(out.verdict.text || '').slice(0, 400) },
+      substitutes: subs,
+    });
+    SC.blobs = blobs;
+    setStatus('Revisa los datos y guarda.');
+    showStep(2);
+  } catch (e) {
+    const msg = {
+      cancelled: '', not_granted: 'No has permitido que la página use Claude: rellena los datos a mano.',
+      rate_limited: 'Has llegado al límite de uso de Claude. Prueba más tarde o rellénalo a mano.',
+      image_rejected: 'Esa foto no se puede leer. Prueba con otra.', invalid_json: 'Claude no devolvió datos válidos. Vuelve a intentarlo.',
+      refused: 'Claude no pudo analizar estas fotos.',
+    }[e?.code];
+    setStatus(msg ?? 'No se pudo analizar. Inténtalo de nuevo o rellénalo a mano.');
+  } finally {
+    $('s-analyze').disabled = !SC.files.length;
+  }
+});
+
+function collectProduct() {
+  const name = $('s-name').value.trim().slice(0, 120);
+  if (!name) { toast('Pon un nombre al producto'); return null; }
+  const per100 = {};
+  for (const [k] of NUT) per100[k] = num($(`n-${k}`).value);
+  const subs = (SC.analysis?.substitutes || []).map((x, n) => ({
+    ...x, forKey: nameKey(x.for), keep: !!$('s-subs').querySelector(`[data-sub="${n}"]`)?.checked,
+  }));
+  return {
+    name, brand: $('s-brand').value.trim().slice(0, 80), size: $('s-size').value.trim().slice(0, 30),
+    barcode: $('s-barcode').value.replace(/\D/g, '').slice(0, 20), category: $('s-cat').value,
+    per100, verdict: SC.analysis?.verdict || null, substitutes: subs, note: $('s-note').value.trim().slice(0, 300),
+  };
+}
+
+async function saveProduct(alsoUse) {
+  const data = collectProduct();
+  if (!data) return;
+  const id = SC.productId || newId('p');
+  const prev = S.products.get(id);
+  const photos = [...(prev?.photos || [])];
+  if (!SC.productId && SC.files.length) {
+    const assets = await getAssets();
+    if (assets) {
+      setStatus('Guardando fotos…');
+      const blobs = SC.blobs || (await Promise.all(SC.files.map((f) => shrink(f, 1280))));
+      for (const b of blobs) {
+        try { photos.push((await assets.upload(b)).id); } catch { /* la ficha se guarda aunque falle una foto */ }
+      }
+    }
+  }
+  const doc = { ...data, photos, createdAt: prev?.createdAt || Date.now(), updatedAt: Date.now() };
+  try {
+    await write(`products/${id}`, (ref) => ref.set(doc));
+  } catch { return; }
+  const forItem = SC.forItem;
+  $('d-scan').close();
+  toast('Producto guardado');
+  if (!alsoUse) return;
+  const target = forItem && S.items.get(forItem);
+  if (target) return useSubstitute(target, { ...doc, id });
+  if (S.lastList && S.lists.has(S.lastList)) {
+    S.route = { list: S.lastList };
+    await addProductToList({ ...doc, id }, S.lastList);
+    if (location.hash.slice(1) !== S.lastList) location.hash = S.lastList;
+  }
+}
+$('s-save').addEventListener('click', () => saveProduct(false));
+$('f-scan').addEventListener('submit', (e) => { e.preventDefault(); saveProduct($('s-save-add').textContent !== 'Guardar'); });
+$('s-delete').addEventListener('click', async () => {
+  const p = S.products.get(SC.productId);
+  if (!p) return;
+  $('d-scan').close();
+  if (!(await confirmBox(`¿Eliminar «${prodTitle(p)}» de tus productos?`))) return;
+  await write(`products/${p.id}`, (ref) => ref.delete()).catch(() => {});
+  const assets = await getAssets();
+  for (const a of p.photos || []) await assets?.delete(a).catch(() => {});
+});
+
+function substituteNote(p, forName) {
+  const s = (p.substitutes || []).find((x) => x.keep !== false && relates(x.forKey, nameKey(forName || '')));
+  return [forName ? `Sustituto de ${forName}` : '', s?.note || '', p.size ? `Envase ${p.size}` : '']
+    .map((t) => t.trim().replace(/[.\s]+$/, '')).filter(Boolean).join('. ').slice(0, 300);
+}
+async function addProductToList(p, listId) {
+  const key = nameKey(prodTitle(p));
+  const firstFor = (p.substitutes || []).find((x) => x.keep !== false)?.for;
+  const item = {
+    listId, name: prodTitle(p).slice(0, 120), nameKey: key, amount: p.size || '', count: 1,
+    unitPrice: S.catalog.get(docId(key))?.lastPrice ?? null, category: CAT.has(p.category) ? p.category : guessCat(key),
+    note: substituteNote(p, firstFor), onOffer: false, checked: false, checkedAt: null, createdAt: Date.now(), productId: p.id,
+  };
+  await write(`items/${newId('i')}`, (ref) => ref.set(item)).catch(() => {});
+  touchList(listId);
+  toast(`Añadido: ${item.name}`);
+}
+async function useSubstitute(item, p) {
+  const title = prodTitle(p).slice(0, 120);
+  const prevName = item.name;
+  const patch = {
+    name: title, nameKey: nameKey(title), amount: p.size || item.amount || '', unitPrice: S.catalog.get(docId(nameKey(title)))?.lastPrice ?? null,
+    category: CAT.has(p.category) ? p.category : item.category, note: substituteNote(p, prevName), productId: p.id,
+  };
+  await write(`items/${item.id}`, (ref) => ref.update(patch)).catch(() => {});
+  toast(`Cambiado por ${title}`, {
+    label: 'Deshacer',
+    run: () => write(`items/${item.id}`, (ref) => ref.update({
+      name: item.name, nameKey: item.nameKey, amount: item.amount || '', unitPrice: item.unitPrice ?? null,
+      category: item.category, note: item.note || '', productId: null,
+    })).catch(() => {}),
+  });
+}
+
+function renderItemSubs() {
+  const it = S.items.get(S.editing);
+  const el = $('item-subs');
+  if (!it) { el.innerHTML = ''; return; }
+  const matches = [...S.products.values()].filter((p) => p.id !== it.productId &&
+    (p.substitutes || []).some((x) => x.keep !== false && relates(x.forKey || nameKey(x.for), it.nameKey)));
+  el.innerHTML = matches.length ? `<h3>Sustitutos guardados</h3>${matches.map((p) => `<div class="s">
+      <span>${esc(prodTitle(p))}${p.verdict?.fit ? `<span class="badge ${esc(p.verdict.fit)}">${esc(p.verdict.fit)}</span>` : ''}<br><span class="mut">${esc(nutLine(p))}</span></span>
+      <button class="btn sm" type="button" data-use="${esc(p.id)}">Usar</button></div>`).join('')}` : '';
+}
+$('item-subs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-use]');
+  const it = S.items.get(S.editing);
+  const p = b && S.products.get(b.dataset.use);
+  if (!it || !p) return;
+  $('d-item').close();
+  useSubstitute(it, p);
+});
+$('i-scan').addEventListener('click', () => openScan({ forItem: S.editing }));
+for (const b of document.querySelectorAll('.scan-open')) b.addEventListener('click', () => openScan());
+
+function renderProducts() {
+  document.title = 'Mis productos · Cesta';
+  const ps = [...S.products.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const target = S.lastList && S.lists.get(S.lastList);
+  $('prods-sub').textContent = `${ps.length} guardado(s)`;
+  $('prods').innerHTML = ps.length ? ps.map((p) => {
+    const subs = (p.substitutes || []).filter((x) => x.keep !== false);
+    const img = photoUrl(p);
+    return `<article class="card prod">
+      <div class="ph">${img ? `<img src="${esc(img)}" alt="">` : emojiFor(nameKey(p.name || ''), p.category)}</div>
+      <div>
+        <h2>${esc(prodTitle(p))}${p.verdict?.fit ? `<span class="badge ${esc(p.verdict.fit)}">${esc(FIT_LABEL[p.verdict.fit] || p.verdict.fit)}</span>` : ''}</h2>
+        <div class="nutline">${esc([p.size, nutLine(p)].filter(Boolean).join(' · '))}</div>
+        ${subs.length ? `<div class="chips">${subs.map((x) => `<span class="chip" title="${esc(x.note || '')}">↔ ${esc(x.for)}</span>`).join('')}</div>` : ''}
+        <div class="row2">
+          ${target ? `<button class="btn sm pri" type="button" data-add="${esc(p.id)}">Añadir a «${esc(target.name)}»</button>` : ''}
+          <button class="btn sm" type="button" data-open="${esc(p.id)}">Ver / editar</button>
+        </div>
+      </div></article>`;
+  }).join('') : '<p class="empty">Aún no has escaneado ningún producto. Pulsa 📷 para empezar.</p>';
+}
+$('prods').addEventListener('click', (e) => {
+  const add = e.target.closest('[data-add]');
+  if (add) { const p = S.products.get(add.dataset.add); if (p && S.lastList) addProductToList(p, S.lastList); return; }
+  const op = e.target.closest('[data-open]');
+  if (op) { const p = S.products.get(op.dataset.open); if (p) openScan({ product: p }); }
+});
+
+$('prods-back').addEventListener('click', (e) => { e.preventDefault(); location.hash = S.lastList && S.lists.has(S.lastList) ? S.lastList : ''; });
+
 // Conserva el texto a medio escribir si la página se actualiza.
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ draft: $('add-input').value }));
@@ -703,7 +1189,7 @@ async function start() {
       S.ready[name] = true;
       if (S.ready.lists && S.ready.items) { clearTimeout(timer); if (!S.readOnly) banner(''); }
     }
-    if (name !== 'catalog') render();
+    if (name === 'products') { if (S.route?.prods) render(); if ($('d-item').open) renderItemSubs(); } else if (name !== 'catalog') render();
   }, (err) => {
     clearTimeout(timer);
     S.ready[name] = true;
@@ -713,6 +1199,7 @@ async function start() {
   sub('lists', S.lists);
   sub('items', S.items);
   sub('catalog', S.catalog);
+  sub('products', S.products);
   route();
 }
 start();
