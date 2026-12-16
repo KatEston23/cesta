@@ -13,6 +13,10 @@ Lista de la compra self-hosted al estilo Bring!, con **precios**, **historial de
 
 **Stack:** Node 22, Express 5, SQLite (better-sqlite3, en modo WAL) y JS sin framework ni paso de build. Imagen Docker sin usuario root.
 
+## Versión sin servidor (artifact de Claude)
+
+`artifact/index.html` es la misma app en un solo fichero, alojada como artifact de Claude. Usa la base de datos del artifact para guardar los datos y sincronizarlos en tiempo real, así que no necesita servidor. Abre el enlace del artifact en claude.ai (también en la app de Claude del móvil). Para compartir la lista, usa el botón Compartir y da permiso de **Contributor**: con permiso de Viewer solo se puede leer.
+
 ## Puesta en marcha (Docker)
 
 ```bash

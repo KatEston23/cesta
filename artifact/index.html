@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cesta</title>
+<meta name="claude:search" content="Lista de la compra compartida al estilo Bring!: los productos aparecen como baldosas agrupadas por sección del supermercado y se marcan como comprados con un toque. Guarda el precio de cada producto, suma el total y lo compara con un presupuesto, y conserva un historial de precios. Se sincroniza en tiempo real entre dispositivos.">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f6f5,#0e1412);--surface:light-dark(#fff,#17201e);--ink:light-dark(#17201e,#e7eeec);
+  --muted:light-dark(#5f6b68,#9aa8a4);--line:light-dark(#dde3e1,#2a3532);
+  --brand:light-dark(#0f766e,#14b8a6);--brand-ink:light-dark(#fff,#04211e);
+  --tile:light-dark(#0f766e,#115e59);--tile-ink:#f2fffc;--done:light-dark(#e3e8e6,#1f2a27);--done-ink:light-dark(#5f6b68,#8a9894);
+  --offer:#f59e0b;--danger:light-dark(#b42318,#f97066);--r:14px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,.tile:focus-visible{outline:3px solid var(--offer);outline-offset:2px}
+
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:.4rem;padding:calc(env(safe-area-inset-top,0px) + .55rem) 1rem .55rem;background:var(--brand);color:var(--brand-ink)}
+.top h1{flex:1;margin:0;font-size:1.15rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .sub{display:block;font-size:.8rem;font-weight:400;opacity:.85}
+.ib{border:0;background:transparent;cursor:pointer;width:44px;height:44px;border-radius:50%;font-size:1.25rem;display:inline-grid;place-items:center;color:inherit;text-decoration:none}
+.ib:active{background:rgb(255 255 255/.15)}
+claude-share,claude-people{--claude-color:var(--brand-ink);--claude-background:transparent}
+
+.add{position:relative;padding:.75rem 1rem;background:var(--surface);border-bottom:1px solid var(--line)}
+.add form{display:flex;gap:.5rem;max-width:960px;margin:0 auto}
+.add input{flex:1;padding:.7rem .95rem;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+.sugg{position:absolute;left:1rem;right:1rem;top:calc(100% - .4rem);z-index:6;list-style:none;margin:0 auto;max-width:928px;padding:.25rem 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 8px 24px rgb(0 0 0/.18);max-height:50vh;overflow:auto}
+.sugg button{width:100%;display:flex;justify-content:space-between;gap:1rem;min-height:44px;padding:.5rem 1rem;border:0;background:transparent;text-align:left;cursor:pointer}
+.sugg button:hover,.sugg button:focus{background:var(--bg);outline:none}
+
+.content{padding:.5rem 1rem calc(8rem + env(safe-area-inset-bottom,0px));max-width:960px;margin:0 auto}
+.sec{display:flex;align-items:center;gap:.4rem;margin:1.1rem 0 .5rem;font-size:.85rem;font-weight:650;color:var(--muted)}
+.sec .sp{flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:.5rem}
+.tile{position:relative;aspect-ratio:1;border-radius:var(--r);background:var(--tile);color:var(--tile-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.5rem .35rem;text-align:center;cursor:pointer;user-select:none;transition:transform .08s}
+.tile:active{transform:scale(.96)}
+.tile.p{padding-bottom:1.35rem}
+.tile .e{font-size:1.75rem;line-height:1}
+.tile .n{font-size:.83rem;font-weight:650;margin-top:.35rem;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tile .a{font-size:.72rem;opacity:.85;margin-top:.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tile .pr{position:absolute;bottom:.3rem;left:.45rem;font-size:.72rem;font-weight:750}
+.tile .of{position:absolute;top:.35rem;left:.4rem;font-size:.62rem;font-weight:800;background:var(--offer);color:#1f1300;padding:.05rem .35rem;border-radius:999px}
+.tile .ed{position:absolute;top:.1rem;right:.1rem;width:36px;height:36px;border:0;border-radius:50%;background:rgb(0 0 0/.16);color:inherit;cursor:pointer;font-size:.9rem}
+.tile.d{background:var(--done);color:var(--done-ink)}
+.tile.d .n{text-decoration:line-through}
+
+.tot{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);padding:.6rem 1rem calc(.6rem + env(safe-area-inset-bottom,0px))}
+.tot .in{max-width:960px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;text-align:center}
+.tot .l{font-size:.75rem;color:var(--muted)}
+.tot .v{font-size:1.15rem;font-weight:750;font-variant-numeric:tabular-nums}
+.bud{grid-column:1/-1;height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.bud span{display:block;height:100%;background:var(--brand)}
+.bud.over span{background:var(--danger)}
+.tot .note{grid-column:1/-1;font-size:.78rem;color:var(--muted)}
+
+.cards{display:grid;gap:.75rem;padding-top:1rem}
+.card{display:block;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:1rem;text-decoration:none;color:inherit}
+.card h2{margin:0 0 .25rem;font-size:1.05rem}
+.meta{color:var(--muted);font-size:.88rem;display:flex;gap:1rem;flex-wrap:wrap}
+.empty{text-align:center;color:var(--muted);padding:3rem 1rem}
+
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:999px;min-height:44px;padding:.55rem 1.1rem;cursor:pointer;font-weight:650}
+.btn.pri{background:var(--brand);color:var(--brand-ink);border-color:transparent}
+.btn.dan{color:var(--danger)}
+.btn.sm{min-height:36px;padding:.3rem .85rem;font-size:.85rem}
+.fab{position:fixed;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom,0px));z-index:4;border:0;border-radius:999px;min-height:52px;padding:.9rem 1.3rem;font-weight:750;cursor:pointer;background:var(--brand);color:var(--brand-ink);box-shadow:0 6px 18px rgb(0 0 0/.25)}
+
+dialog{width:min(100%,520px);max-width:100%;max-height:90vh;margin:auto auto 0;padding:0;border:0;border-radius:20px 20px 0 0;background:var(--surface);color:var(--ink);overflow-x:hidden}
+@media(min-width:640px){dialog{margin:auto;border-radius:20px}}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog form{display:grid;gap:.8rem;padding:1.2rem 1.2rem calc(1.2rem + env(safe-area-inset-bottom,0px))}
+dialog h2{margin:0;font-size:1.15rem}
+.dh{display:flex;align-items:center;justify-content:space-between}
+label{display:grid;gap:.3rem;font-size:.85rem;color:var(--muted)}
+label input,label select{width:100%;padding:.65rem .8rem;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
+label.ck{display:flex;align-items:center;gap:.5rem;color:var(--ink);min-height:44px}
+label.ck input{width:1.25rem;height:1.25rem}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem;align-items:end}
+.row .nw input{width:6.5rem}
+.acts{display:flex;justify-content:space-between;gap:.5rem;margin-top:.3rem;flex-wrap:wrap}
+.mut{color:var(--muted);margin:0;font-size:.9rem}
+.hist{font-size:.88rem}
+.hist:empty{display:none}
+.hist h3{font-size:.85rem;color:var(--muted);margin:0 0 .3rem}
+.hist .st{display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:.4rem}
+.hist table{width:100%;border-collapse:collapse}
+.hist td{padding:.3rem 0;border-top:1px solid var(--line)}
+.hist td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+
+.banner{background:var(--offer);color:#1f1300;text-align:center;padding:.45rem 1rem;font-size:.88rem}
+.toast{position:fixed;left:50%;bottom:calc(7rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);padding:.55rem 1rem;border-radius:999px;font-size:.92rem;display:flex;gap:.8rem;align-items:center;max-width:calc(100% - 2rem)}
+.toast button{border:0;background:transparent;color:var(--offer);font-weight:750;cursor:pointer;min-height:36px}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}}
+</style>
+</head>
+<body>
+<div id="banner" class="banner" hidden></div>
+
+<!-- Vista: todas las listas -->
+<section id="v-lists" hidden>
+  <header class="top">
+    <h1>🧺 Cesta</h1>
+    <claude-people></claude-people>
+    <claude-share></claude-share>
+  </header>
+  <div class="content"><div class="cards" id="cards"></div></div>
+  <button class="fab" id="new-list" type="button">＋ Nueva lista</button>
+</section>
+
+<!-- Vista: una lista -->
+<section id="v-list" hidden>
+  <header class="top">
+    <a class="ib" href="#" id="back" aria-label="Volver a las listas">←</a>
+    <h1 id="l-title"></h1>
+    <button class="ib" id="copy-list" type="button" aria-label="Copiar lista como texto" title="Copiar como texto">⧉</button>
+    <button class="ib" id="edit-list" type="button" aria-label="Ajustes de la lista" title="Ajustes">⚙︎</button>
+  </header>
+  <div class="add">
+    <form id="add-form" autocomplete="off">
+      <input id="add-input" placeholder="Añadir: leche, 2 x pan…" maxlength="120" enterkeyhint="done" aria-label="Añadir artículo">
+      <button class="btn pri" type="submit">Añadir</button>
+    </form>
+    <ul class="sugg" id="sugg" hidden></ul>
+  </div>
+  <div class="content" id="tiles"></div>
+  <footer class="tot" id="totals"></footer>
+</section>
+
+<p class="empty" id="loading">Cargando…</p>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<dialog id="d-item">
+  <form id="f-item" method="dialog">
+    <div class="dh"><h2>Editar artículo</h2><button class="ib" type="button" data-close aria-label="Cerrar">✕</button></div>
+    <label>Nombre <input id="i-name" name="name" required maxlength="120"></label>
+    <div class="row">
+      <label>Cantidad <input id="i-amount" name="amount" maxlength="60" placeholder="291 g, 1 bolsa…"></label>
+      <label class="nw">Uds. a pagar <input id="i-count" name="count" type="number" inputmode="decimal" min="0.01" step="any"></label>
+    </div>
+    <div class="row">
+      <label>Precio por ud. (€) <input id="i-price" name="price" inputmode="decimal" placeholder="—"></label>
+      <label class="ck"><input id="i-offer" name="offer" type="checkbox"> Oferta</label>
+    </div>
+    <label>Sección <select id="i-cat" name="cat"></select></label>
+    <label>Nota <input id="i-note" name="note" maxlength="300" placeholder="Clubcard, marca…"></label>
+    <section class="hist" id="hist"></section>
+    <div class="acts">
+      <button class="btn dan" type="button" id="i-del">Eliminar</button>
+      <button class="btn pri" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-price">
+  <form id="f-price" method="dialog">
+    <h2 id="p-title"></h2>
+    <p class="mut" id="p-hint"></p>
+    <div class="row">
+      <label>Precio por ud. (€) <input id="p-price" name="price" inputmode="decimal" placeholder="0,00"></label>
+      <label class="ck"><input id="p-offer" name="offer" type="checkbox"> Oferta</label>
+    </div>
+    <div class="acts">
+      <button class="btn" type="button" id="p-skip">Sin precio</button>
+      <button class="btn pri" type="submit">Marcar comprado</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-list">
+  <form id="f-list" method="dialog">
+    <div class="dh"><h2 id="dl-title">Nueva lista</h2><button class="ib" type="button" data-close aria-label="Cerrar">✕</button></div>
+    <label>Nombre <input id="ls-name" name="name" required maxlength="80" placeholder="Compra semanal"></label>
+    <label>Tienda <input id="ls-store" name="store" maxlength="80" placeholder="Tesco Douglas"></label>
+    <label>Presupuesto (€) <input id="ls-budget" name="budget" inputmode="decimal" placeholder="Opcional"></label>
+    <label class="ck"><input id="ls-ask" name="ask" type="checkbox"> Pedir el precio al marcar como comprado (este dispositivo)</label>
+    <div class="acts">
+      <button class="btn dan" type="button" id="ls-del" hidden>Borrar lista</button>
+      <button class="btn pri" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-confirm">
+  <form id="f-confirm" method="dialog">
+    <h2 id="c-msg"></h2>
+    <div class="acts">
+      <button class="btn" type="button" id="c-no">Cancelar</button>
+      <button class="btn dan" type="submit">Sí, borrar</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+{
+const $ = (id) => document.getElementById(id);
+
+const CATS = [
+  ['fruta-verdura', 'Fruta y verdura', '🥦'], ['panaderia', 'Panadería', '🍞'],
+  ['carne-pescado', 'Carne y pescado', '🥩'], ['fiambres', 'Fiambres', '🥓'],
+  ['lacteos-huevos', 'Lácteos y huevos', '🥚'], ['despensa', 'Despensa', '🥫'],
+  ['congelados', 'Congelados', '🧊'], ['bebidas', 'Bebidas', '🥤'],
+  ['limpieza', 'Limpieza', '🧽'], ['higiene', 'Higiene', '🧴'], ['otros', 'Otros', '🛒'],
+].map(([id, label, emoji]) => ({ id, label, emoji }));
+const CAT = new Map(CATS.map((c) => [c.id, c]));
+
+const CAT_RULES = [
+  ['despensa', /tomate frito|tomate triturado|atun|tuna|pimientos asados|crema de calabaza/],
+  ['fruta-verdura', /tomate|tomato|patata|potato|cebolla|onion|pimiento|pepper|lechuga|lettuce|rucula|rocket|espinaca|spinach|brocoli|broccoli|pepino|cucumber|aguacate|avocado|limon|lemon|mandarina|easy peeler|platano|banana|manzana|apple|kiwi|naranja|orange|pera\b|pear|zanahoria|carrot|champi|mushroom|boniato|esparrago|asparagus|ajo\b|garlic|salad|fruta|fruit/],
+  ['panaderia', /\bpan\b|bread|wrap|tortilla integral|bagel|baguette|brennans|ryvita|wasa|crispbread|tortita/],
+  ['lacteos-huevos', /huevo|egg|leche|milk|yogur|queso|cheese|mozzarella|cottage|requeson|mantequilla|butter|nata\b|cream/],
+  ['fiambres', /loncha|slices|jamon|\bham\b|lomo embuchado|fiambre|chorizo|salami/],
+  ['carne-pescado', /pollo|chicken|ternera|beef|cerdo|pork|salmon|merluza|\bcod\b|pescado|fish|carne picada|mince|filete|fillet/],
+  ['congelados', /congelad|frozen|guisante|peas/],
+  ['bebidas', /\bagua\b|water|zumo|juice|cerveza|beer|vino|wine|cafe|coffee|\bte\b|tea\b/],
+  ['limpieza', /detergente|lejia|bleach|fairy|lavavajillas|bayeta|papel de cocina|kitchen roll|bolsas de basura|bin bag/],
+  ['higiene', /champu|shampoo|\bgel\b|pasta de dientes|toothpaste|desodorante|papel higienico|toilet/],
+  ['despensa', /aceite|\boil\b|arroz|rice|pasta|macarron|lenteja|lentil|\bsal\b|salt|azucar|sugar|especia|spice|sazonador|seasoning|mostaza|mustard|ketchup|avena|oat|miel|honey|cacahuete|peanut|caldo|stock|harina|flour/],
+];
+const guessCat = (k) => (CAT_RULES.find(([, re]) => re.test(k)) || ['otros'])[0];
+
+const EMOJI = [
+  [/aceite|\boil\b/, '🫒'], [/\bsal\b|salt|especia|spice|sazonador|seasoning|pimenton|oregano/, '🧂'],
+  [/tomate|tomato/, '🍅'], [/boniato|sweet potato/, '🍠'], [/patata|potato/, '🥔'], [/cebolla|onion/, '🧅'],
+  [/ajo\b|garlic/, '🧄'], [/pimiento|pepper/, '🫑'], [/lechuga|lettuce|rucula|rocket|espinaca|spinach|salad/, '🥬'],
+  [/brocoli|broccoli/, '🥦'], [/pepino|cucumber/, '🥒'], [/zanahoria|carrot/, '🥕'], [/champi|mushroom/, '🍄'],
+  [/aguacate|avocado/, '🥑'], [/limon|lemon/, '🍋'], [/mandarina|naranja|orange|easy peeler/, '🍊'],
+  [/platano|banana/, '🍌'], [/manzana|apple/, '🍎'], [/pera\b|pear/, '🍐'], [/kiwi/, '🥝'], [/fresa|strawberr/, '🍓'], [/uva|grape/, '🍇'],
+  [/huevo|egg/, '🥚'], [/leche|milk/, '🥛'], [/queso|cheese|mozzarella|cottage|requeson/, '🧀'], [/yogur/, '🥣'], [/mantequilla|butter/, '🧈'],
+  [/wrap|tortilla integral|fajita/, '🌯'], [/\bpan\b|bread|bagel|baguette/, '🍞'], [/ryvita|wasa|crispbread|tortita/, '🍘'],
+  [/salmon|merluza|\bcod\b|pescado|fish|atun|tuna/, '🐟'], [/gamba|prawn|shrimp/, '🦐'],
+  [/pollo|chicken/, '🍗'], [/pavo|turkey/, '🦃'], [/jamon|\bham\b|bacon/, '🥓'],
+  [/ternera|beef|carne picada|mince|burger|hamburguesa|cerdo|pork|lomo/, '🥩'],
+  [/arroz|rice/, '🍚'], [/pasta|macarron|espagueti|spaghetti|fideo/, '🍝'],
+  [/miel|honey/, '🍯'], [/cafe|coffee/, '☕'], [/\bagua\b|water/, '💧'], [/cerveza|beer/, '🍺'], [/vino|wine/, '🍷'],
+  [/chocolate|cacao/, '🍫'], [/galleta|biscuit|cookie/, '🍪'], [/cacahuete|peanut|nuez|nueces|\bnut/, '🥜'],
+  [/papel higienico|toilet/, '🧻'], [/jabon|soap|\bgel\b/, '🧼'], [/detergente|lejia|bleach|fairy/, '🧴'],
+];
+const emojiFor = (key, cat) => (EMOJI.find(([re]) => re.test(key)) || [0, CAT.get(cat)?.emoji || '🛒'])[1];
+
+// ---------- utilidades ----------
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const nameKey = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const docId = (key) => (key.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120) || 'x');
+const newId = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const eur = new Intl.NumberFormat('es-IE', { style: 'currency', currency: 'EUR' });
+const money = (n) => (n == null ? '—' : eur.format(n));
+const round2 = (n) => Math.round(n * 100) / 100;
+const parsePrice = (v) => {
+  const t = String(v ?? '').replace(/[€\s]/g, '').replace(',', '.');
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 && n < 100000 ? round2(n) : NaN;
+};
+const fmtDate = (ms) => new Date(ms).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: '2-digit' });
+const store = {
+  get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento local */ } },
+};
+const askPrice = () => store.get('cesta.askPrice', '1') !== '0';
+
+let toastTimer;
+function toast(msg, action) {
+  const el = $('toast');
+  el.replaceChildren(document.createTextNode(msg));
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = action.label;
+    b.addEventListener('click', () => { el.hidden = true; action.run(); });
+    el.append(b);
+  }
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, action ? 5000 : 2600);
+}
+function banner(msg) {
+  $('banner').textContent = msg || '';
+  $('banner').hidden = !msg;
+}
+
+// ---------- estado ----------
+const S = {
+  db: null,
+  lists: new Map(), items: new Map(), catalog: new Map(),
+  ready: { lists: false, items: false, catalog: false },
+  route: null, editing: null, pricing: null, editingList: null,
+  readOnly: false,
+};
+
+// Escrituras en serie por documento (una a la vez, como pide el almacén).
+const chains = new Map();
+function write(path, fn) {
+  const prev = chains.get(path) || Promise.resolve();
+  const next = prev.catch(() => {}).then(() => fn(S.db.doc(path)));
+  chains.set(path, next);
+  return next.catch((e) => {
+    if (e?.code === 'invalid_argument' && !S.readOnly) {
+      S.readOnly = true;
+      banner('Solo lectura: no tienes permiso para cambiar esta lista.');
+    } else if (e?.code === 'quota_exceeded') {
+      toast('Base de datos llena: vacía listas antiguas.');
+    } else {
+      toast('No se pudo guardar. Revisa la conexión.');
+    }
+    throw e;
+  });
+}
+
+// ---------- router (#l-xxxx abre una lista) ----------
+function route() {
+  const h = location.hash.slice(1);
+  S.route = h ? { list: h } : null;
+  render();
+}
+
+// ---------- render ----------
+function render() {
+  const allReady = S.ready.lists && S.ready.items;
+  $('loading').hidden = allReady || !!S.lists.size;
+  if (!allReady && !S.lists.size) { $('v-lists').hidden = $('v-list').hidden = true; return; }
+
+  const list = S.route && S.lists.get(S.route.list);
+  $('v-lists').hidden = !!list;
+  $('v-list').hidden = !list;
+  if (list) renderList(S.route.list, list); else renderLists();
+}
+
+function itemsOf(listId) {
+  return [...S.items.values()].filter((i) => i.listId === listId)
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+}
+function totals(items) {
+  const sum = (arr) => round2(arr.reduce((s, i) => s + (i.unitPrice ?? 0) * (i.count || 1), 0));
+  return {
+    estimated: sum(items), spent: sum(items.filter((i) => i.checked)),
+    pending: sum(items.filter((i) => !i.checked)),
+    unpriced: items.filter((i) => i.unitPrice == null && !i.checked).length,
+  };
+}
+
+function renderLists() {
+  document.title = 'Cesta';
+  const lists = [...S.lists.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  $('cards').innerHTML = lists.length ? lists.map((l) => {
+    const its = itemsOf(l.id);
+    const t = totals(its);
+    return `<a class="card" href="#${esc(l.id)}">
+      <h2>${esc(l.name)}</h2>
+      <div class="meta">
+        ${l.store ? `<span>📍 ${esc(l.store)}</span>` : ''}
+        <span>🛒 ${its.filter((i) => !i.checked).length} pendientes de ${its.length}</span>
+        <span>💶 ${money(t.estimated)}${l.budget ? ` / ${money(l.budget)}` : ''}</span>
+      </div></a>`;
+  }).join('') : '<p class="empty">Aún no hay listas. Crea la primera.</p>';
+}
+
+function tile(i) {
+  const total = i.unitPrice != null ? i.unitPrice * (i.count || 1) : null;
+  return `<div class="tile${i.checked ? ' d' : ''}${total != null ? ' p' : ''}" role="button" tabindex="0"
+      data-id="${esc(i.id)}" aria-pressed="${!!i.checked}" title="${esc(i.note || i.name)}">
+    ${i.onOffer ? '<span class="of">OFERTA</span>' : ''}
+    <button class="ed" type="button" data-edit="${esc(i.id)}" aria-label="Editar ${esc(i.name)}">✎</button>
+    <span class="e" aria-hidden="true">${emojiFor(i.nameKey || nameKey(i.name), i.category)}</span>
+    <span class="n">${esc(i.name)}</span>
+    ${i.amount ? `<span class="a">${esc(i.amount)}</span>` : ''}
+    ${total != null ? `<span class="pr">${money(total)}</span>` : ''}
+  </div>`;
+}
+
+function renderList(listId, list) {
+  document.title = `${list.name} · Cesta`;
+  $('l-title').innerHTML = `${esc(list.name)}${list.store ? `<span class="sub">${esc(list.store)}</span>` : ''}`;
+  const its = itemsOf(listId);
+  const pending = its.filter((i) => !i.checked);
+  const done = its.filter((i) => i.checked).sort((a, b) => (b.checkedAt || 0) - (a.checkedAt || 0));
+  const groups = CATS.map((c) => ({ c, items: pending.filter((i) => (CAT.has(i.category) ? i.category : 'otros') === c.id) }))
+    .filter((g) => g.items.length);
+
+  $('tiles').innerHTML =
+    (groups.length ? groups.map((g) => `<h3 class="sec">${g.c.emoji} ${esc(g.c.label)}</h3><div class="grid">${g.items.map(tile).join('')}</div>`).join('')
+      : `<p class="empty">${its.length ? '🎉 ¡Todo comprado!' : 'Lista vacía: añade algo arriba.'}</p>`) +
+    (done.length ? `<h3 class="sec">✅ En la cesta (${done.length})<span class="sp"></span>
+      <button class="btn sm" type="button" id="clear-done">Vaciar</button></h3>
+      <div class="grid">${done.map(tile).join('')}</div>` : '');
+
+  const t = totals(its);
+  const pct = list.budget ? Math.min(100, (t.estimated / list.budget) * 100) : 0;
+  $('totals').innerHTML = `<div class="in">
+    <div><div class="l">Pendiente</div><div class="v">${money(t.pending)}</div></div>
+    <div><div class="l">En la cesta</div><div class="v">${money(t.spent)}</div></div>
+    <div><div class="l">Total</div><div class="v">${money(t.estimated)}</div></div>
+    ${list.budget ? `<div class="bud${t.estimated > list.budget ? ' over' : ''}" title="Presupuesto ${money(list.budget)}"><span></span></div>` : ''}
+    ${t.unpriced ? `<div class="note">${t.unpriced} pendiente(s) sin precio${list.budget ? ` · presupuesto ${money(list.budget)}` : ''}</div>`
+      : (list.budget ? `<div class="note">Presupuesto ${money(list.budget)}</div>` : '')}
+  </div>`;
+  const bar = $('totals').querySelector('.bud span');
+  if (bar) bar.style.width = `${pct}%`;
+}
+
+// ---------- catálogo e historial ----------
+function touchCatalog(item, { price, bought = 0 } = {}) {
+  const id = docId(item.nameKey);
+  const prev = S.catalog.get(id);
+  const list = S.lists.get(item.listId);
+  const data = {
+    name: item.name, nameKey: item.nameKey, category: item.category,
+    lastPrice: price ?? prev?.lastPrice ?? null,
+    lastStore: price != null ? (list?.store || '') : (prev?.lastStore || ''),
+    timesBought: Math.max(0, (prev?.timesBought || 0) + bought),
+    updatedAt: Date.now(),
+  };
+  return write(`catalog/${id}`, (ref) => ref.set(data)).catch(() => {});
+}
+
+// Un documento por producto con sus últimas 60 compras (no uno por compra).
+function recordPrice(item, entry) {
+  const path = `prices/${docId(item.nameKey)}`;
+  return write(path, async (ref) => {
+    const snap = await ref.get();
+    const hist = snap.exists ? [...(snap.data().history || [])] : [];
+    const next = hist.filter((h) => h.item !== item.id);
+    if (entry) next.unshift(entry);
+    await ref.set({ name: item.name, history: next.slice(0, 60) });
+  }).catch(() => {});
+}
+
+// ---------- acciones ----------
+async function addItem(raw, fromCat) {
+  let name = raw.trim(), count = 1;
+  const m = name.match(/^(\d+(?:[.,]\d+)?)\s*x\s+(.+)$/i);
+  if (m) { count = Number(m[1].replace(',', '.')) || 1; name = m[2].trim(); }
+  if (!name || !S.route) return;
+  const key = nameKey(name);
+  const known = fromCat || S.catalog.get(docId(key));
+  const item = {
+    listId: S.route.list, name: name.slice(0, 120), nameKey: key, amount: '', count,
+    unitPrice: known?.lastPrice ?? null, category: known?.category || guessCat(key),
+    note: '', onOffer: false, checked: false, checkedAt: null, createdAt: Date.now(),
+  };
+  const id = newId('i');
+  $('add-input').value = '';
+  hideSugg();
+  await write(`items/${id}`, (ref) => ref.set(item)).catch(() => {});
+  touchList(item.listId);
+  touchCatalog({ ...item, id });
+}
+
+function touchList(listId) {
+  if (S.lists.has(listId)) write(`lists/${listId}`, (ref) => ref.update({ updatedAt: Date.now() })).catch(() => {});
+}
+
+async function setChecked(item, checked, extra = {}) {
+  const patch = { checked, checkedAt: checked ? Date.now() : null, ...extra };
+  await write(`items/${item.id}`, (ref) => ref.update(patch)).catch(() => null);
+  const merged = { ...item, ...patch };
+  const list = S.lists.get(item.listId);
+  if (checked) {
+    if (merged.unitPrice != null) {
+      recordPrice(merged, { price: merged.unitPrice, offer: !!merged.onOffer, store: list?.store || '', at: Date.now(), item: item.id });
+    }
+    touchCatalog(merged, { price: merged.unitPrice, bought: 1 });
+    toast(`${item.name} ✓`, { label: 'Deshacer', run: () => setChecked(merged, false) });
+  } else {
+    recordPrice(merged, null);
+    touchCatalog(merged, { bought: -1 });
+  }
+}
+
+function toggle(id) {
+  const item = S.items.get(id);
+  if (!item || S.readOnly) return;
+  if (!item.checked && item.unitPrice == null && askPrice()) return openPrice(item);
+  setChecked(item, !item.checked);
+}
+
+// ---------- autocompletado ----------
+let sugg = [], suggTimer;
+function hideSugg() { $('sugg').hidden = true; }
+function showSugg(term) {
+  const clean = nameKey(term.replace(/^\d+(?:[.,]\d+)?\s*x\s+/i, ''));
+  if (clean.length < 2) return hideSugg();
+  const inList = new Set(itemsOf(S.route?.list).filter((i) => !i.checked).map((i) => i.nameKey));
+  sugg = [...S.catalog.values()]
+    .filter((c) => c.nameKey?.includes(clean) && !inList.has(c.nameKey))
+    .sort((a, b) => (b.nameKey.startsWith(clean) - a.nameKey.startsWith(clean)) || ((b.timesBought || 0) - (a.timesBought || 0)))
+    .slice(0, 8);
+  if (!sugg.length) return hideSugg();
+  $('sugg').innerHTML = sugg.map((s, n) => `<li><button type="button" data-sugg="${n}">
+    <span>${emojiFor(s.nameKey, s.category)} ${esc(s.name)}</span><span class="mut">${s.lastPrice != null ? money(s.lastPrice) : ''}</span></button></li>`).join('');
+  $('sugg').hidden = false;
+}
+
+// ---------- diálogos ----------
+$('i-cat').innerHTML = CATS.map((c) => `<option value="${c.id}">${c.emoji} ${esc(c.label)}</option>`).join('');
+for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => b.closest('dialog').close());
+
+function confirmBox(msg) {
+  return new Promise((resolve) => {
+    $('c-msg').textContent = msg;
+    const d = $('d-confirm');
+    const done = (v) => { d.close(); resolve(v); };
+    $('f-confirm').onsubmit = (e) => { e.preventDefault(); done(true); };
+    $('c-no').onclick = () => done(false);
+    d.oncancel = () => resolve(false);
+    d.showModal();
+  });
+}
+
+async function openItem(id) {
+  const it = S.items.get(id);
+  if (!it) return;
+  S.editing = id;
+  $('i-name').value = it.name;
+  $('i-amount').value = it.amount || '';
+  $('i-count').value = it.count || 1;
+  $('i-price').value = it.unitPrice != null ? String(it.unitPrice).replace('.', ',') : '';
+  const last = S.catalog.get(docId(it.nameKey))?.lastPrice;
+  $('i-price').placeholder = last != null ? `Último: ${money(last)}` : '—';
+  $('i-offer').checked = !!it.onOffer;
+  $('i-cat').value = CAT.has(it.category) ? it.category : 'otros';
+  $('i-note').value = it.note || '';
+  $('hist').innerHTML = '';
+  $('d-item').showModal();
+
+  try {
+    const snap = await S.db.doc(`prices/${docId(it.nameKey)}`).get();
+    const h = snap.exists ? (snap.data().history || []) : [];
+    if (!h.length || S.editing !== id) return;
+    const ps = h.map((x) => x.price);
+    $('hist').innerHTML = `<h3>Historial de precios</h3>
+      <div class="st"><span>Mín. <b>${money(Math.min(...ps))}</b></span>
+      <span>Media <b>${money(round2(ps.reduce((a, b) => a + b, 0) / ps.length))}</b></span>
+      <span>Máx. <b>${money(Math.max(...ps))}</b></span></div>
+      <table>${h.slice(0, 8).map((x) => `<tr><td>${fmtDate(x.at)} · ${esc(x.store || '—')}${x.offer ? ' · oferta' : ''}</td><td>${money(x.price)}</td></tr>`).join('')}</table>`;
+  } catch { /* sin historial disponible */ }
+}
+
+$('f-item').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const it = S.items.get(S.editing);
+  if (!it) return $('d-item').close();
+  const price = parsePrice($('i-price').value);
+  if (Number.isNaN(price)) return toast('Precio no válido');
+  const name = $('i-name').value.trim().slice(0, 120);
+  if (!name) return toast('El nombre no puede estar vacío');
+  const count = Number(String($('i-count').value).replace(',', '.'));
+  const patch = {
+    name, nameKey: nameKey(name), amount: $('i-amount').value.trim().slice(0, 60),
+    count: Number.isFinite(count) && count > 0 ? round2(count) : 1, unitPrice: price,
+    onOffer: $('i-offer').checked, category: $('i-cat').value, note: $('i-note').value.trim().slice(0, 300),
+  };
+  $('d-item').close();
+  await write(`items/${it.id}`, (ref) => ref.update(patch)).catch(() => {});
+  const merged = { ...it, ...patch };
+  if (it.checked) {
+    const list = S.lists.get(it.listId);
+    recordPrice(merged, price != null ? { price, offer: patch.onOffer, store: list?.store || '', at: it.checkedAt || Date.now(), item: it.id } : null);
+  }
+  touchCatalog(merged, { price: it.checked ? price : undefined });
+});
+
+$('i-del').addEventListener('click', async () => {
+  const it = S.items.get(S.editing);
+  if (!it || !(await confirmBox(`¿Eliminar «${it.name}»?`))) return;
+  $('d-item').close();
+  write(`items/${it.id}`, (ref) => ref.delete()).catch(() => {});
+});
+
+function openPrice(item) {
+  S.pricing = item.id;
+  $('p-title').textContent = item.name;
+  const last = S.catalog.get(docId(item.nameKey))?.lastPrice;
+  $('p-hint').textContent = [(item.count || 1) !== 1 ? `${item.count} uds.` : '', last != null ? `Última vez: ${money(last)}` : '']
+    .filter(Boolean).join(' · ') || '¿Cuánto cuesta cada unidad?';
+  $('p-price').value = '';
+  $('p-offer').checked = !!item.onOffer;
+  $('d-price').showModal();
+  $('p-price').focus();
+}
+$('f-price').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const price = parsePrice($('p-price').value);
+  if (Number.isNaN(price)) return toast('Precio no válido');
+  const item = S.items.get(S.pricing);
+  $('d-price').close();
+  if (item) setChecked(item, true, { unitPrice: price, onOffer: $('p-offer').checked });
+});
+$('p-skip').addEventListener('click', () => {
+  const item = S.items.get(S.pricing);
+  $('d-price').close();
+  if (item) setChecked(item, true);
+});
+
+function openList(list) {
+  S.editingList = list?.id || null;
+  $('dl-title').textContent = list ? 'Ajustes de la lista' : 'Nueva lista';
+  $('ls-name').value = list?.name || '';
+  $('ls-store').value = list?.store || '';
+  $('ls-budget').value = list?.budget != null ? String(list.budget).replace('.', ',') : '';
+  $('ls-ask').checked = askPrice();
+  $('ls-del').hidden = !list;
+  $('d-list').showModal();
+}
+$('f-list').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const budget = parsePrice($('ls-budget').value);
+  if (Number.isNaN(budget)) return toast('Presupuesto no válido');
+  const name = $('ls-name').value.trim().slice(0, 80);
+  if (!name) return toast('Pon un nombre');
+  store.set('cesta.askPrice', $('ls-ask').checked ? '1' : '0');
+  const data = { name, store: $('ls-store').value.trim().slice(0, 80), budget, updatedAt: Date.now() };
+  $('d-list').close();
+  if (S.editingList) {
+    write(`lists/${S.editingList}`, (ref) => ref.update(data)).catch(() => {});
+  } else {
+    const id = newId('l');
+    await write(`lists/${id}`, (ref) => ref.set({ ...data, createdAt: Date.now() })).catch(() => {});
+    location.hash = id;
+  }
+});
+$('ls-del').addEventListener('click', async () => {
+  const id = S.editingList;
+  if (!id || !(await confirmBox('¿Borrar la lista entera? El historial de precios se conserva.'))) return;
+  $('d-list').close();
+  for (const it of itemsOf(id)) await write(`items/${it.id}`, (ref) => ref.delete()).catch(() => {});
+  await write(`lists/${id}`, (ref) => ref.delete()).catch(() => {});
+  location.hash = '';
+});
+
+// ---------- eventos ----------
+$('new-list').addEventListener('click', () => openList(null));
+$('edit-list').addEventListener('click', () => openList(S.lists.get(S.route?.list)));
+$('back').addEventListener('click', (e) => { e.preventDefault(); location.hash = ''; });
+
+$('copy-list').addEventListener('click', async () => {
+  const list = S.lists.get(S.route?.list);
+  if (!list) return;
+  const pend = itemsOf(list.id).filter((i) => !i.checked);
+  const lines = CATS.flatMap((c) => {
+    const its = pend.filter((i) => (CAT.has(i.category) ? i.category : 'otros') === c.id);
+    return its.length ? [`${c.label}:`, ...its.map((i) => `- ${i.name}${i.amount ? ` (${i.amount})` : ''}${i.unitPrice != null ? ` · ${money(i.unitPrice * (i.count || 1))}` : ''}`), ''] : [];
+  });
+  try {
+    await navigator.clipboard.writeText([`${list.name}${list.store ? ` – ${list.store}` : ''}`, '', ...lines].join('\n'));
+    toast('Lista copiada');
+  } catch { toast('No se pudo copiar'); }
+});
+
+$('tiles').addEventListener('click', async (e) => {
+  const ed = e.target.closest('[data-edit]');
+  if (ed) return openItem(ed.dataset.edit);
+  const t = e.target.closest('.tile');
+  if (t) return toggle(t.dataset.id);
+  if (e.target.closest('#clear-done')) {
+    const done = itemsOf(S.route.list).filter((i) => i.checked);
+    if (!(await confirmBox(`¿Quitar ${done.length} artículo(s) comprados de la lista?`))) return;
+    for (const it of done) await write(`items/${it.id}`, (ref) => ref.delete()).catch(() => {});
+  }
+});
+$('tiles').addEventListener('keydown', (e) => {
+  const t = e.target.closest('.tile');
+  if (t && e.target === t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(t.dataset.id); }
+});
+$('add-form').addEventListener('submit', (e) => { e.preventDefault(); if (!S.readOnly) addItem($('add-input').value); });
+$('add-input').addEventListener('input', (e) => { clearTimeout(suggTimer); suggTimer = setTimeout(() => showSugg(e.target.value), 120); });
+$('add-input').addEventListener('keydown', (e) => { if (e.key === 'Escape') hideSugg(); });
+$('sugg').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sugg]');
+  if (b) { const s = sugg[Number(b.dataset.sugg)]; addItem(s.name, s); }
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('.add')) hideSugg(); });
+addEventListener('hashchange', route);
+
+// Conserva el texto a medio escribir si la página se actualiza.
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ draft: $('add-input').value }));
+hot?.ready?.((d) => { if (d?.draft) $('add-input').value = d.draft; });
+
+// ---------- arranque ----------
+async function start() {
+  render();
+  const db = await window.claude?.use?.('db');
+  if (!db) {
+    $('loading').textContent = 'No se puede acceder a los datos. Abre la página con tu sesión de Claude iniciada.';
+    return;
+  }
+  S.db = db;
+  const timer = setTimeout(() => banner('No se puede conectar con los datos todavía; lo que ves puede no estar al día.'), 10000);
+  const sub = (name, map) => db.collection(name).onSnapshot((snap) => {
+    for (const ch of snap.docChanges()) {
+      if (ch.type === 'removed') map.delete(ch.doc.id);
+      else map.set(ch.doc.id, { ...ch.doc.data(), id: ch.doc.id });
+    }
+    if (!snap.metadata.fromCache) {
+      S.ready[name] = true;
+      if (S.ready.lists && S.ready.items) { clearTimeout(timer); if (!S.readOnly) banner(''); }
+    }
+    if (name !== 'catalog') render();
+  }, (err) => {
+    clearTimeout(timer);
+    S.ready[name] = true;
+    banner(err?.code === 'revoked' ? 'Se ha perdido el acceso a los datos.' : 'Error al cargar los datos.');
+    render();
+  });
+  sub('lists', S.lists);
+  sub('items', S.items);
+  sub('catalog', S.catalog);
+  route();
+}
+start();
+}
+</script>
+</body>
+</html>
