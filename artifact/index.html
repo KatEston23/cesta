@@ -132,6 +132,15 @@ label.chip{display:inline-flex}
 .menu .day b{display:block;margin-bottom:.2rem}
 .menu dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.15rem .6rem;margin:0}
 .menu dt{color:var(--muted)}.menu dd{margin:0}
+.homebar{display:flex;gap:.5rem;flex-wrap:wrap;margin:.2rem 0 .8rem}.homebar a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.planctl{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.8rem .9rem;margin:.6rem 0}
+.planctl .planbar{margin:.6rem 0 .3rem}
+.slot{display:grid;grid-template-columns:7.2rem minmax(0,1fr);align-items:center;gap:.5rem;margin:.25rem 0}
+.slot span{font-size:.85rem}
+.slot select{padding:.5rem .6rem;font-size:15px}
+.dish{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.6rem .8rem;margin:.5rem 0}
+.dish ul{margin:.35rem 0 0;padding-left:1.1rem;font-size:.9rem}
+.dish li{margin:.1rem 0}
 .planbar{display:flex;gap:.5rem;flex-wrap:wrap;margin:.6rem 0}
 .menu.plan{padding:.2rem .9rem}.menu.plan .day:first-child{border-top:0}
 .menu .day.today{background:color-mix(in srgb,var(--brand) 10%,transparent);margin:0 -.9rem;padding:.5rem .9rem}
@@ -149,13 +158,17 @@ label.chip{display:inline-flex}
 <section id="v-lists" hidden>
   <header class="top">
     <h1>🧺 Cesta</h1>
-    <a class="ib" href="#plan" aria-label="Plan de comidas" title="Plan de comidas">🍽️</a>
     <a class="ib" href="#productos" aria-label="Mis productos" title="Mis productos">🏷️</a>
     <claude-people></claude-people>
     <claude-share></claude-share>
   </header>
-  <div class="content"><div class="cards" id="cards"></div></div>
-  <button class="fab" id="new-list" type="button">＋ Nueva lista</button>
+  <div class="content">
+    <div class="homebar">
+      <a class="btn pri" href="#plan">🍽️ Compra desde el menú</a>
+      <button class="btn" id="new-list" type="button">＋ Lista vacía</button>
+    </div>
+    <div class="cards" id="cards"></div>
+  </div>
 </section>
 
 <!-- Vista: una lista -->
@@ -174,7 +187,7 @@ label.chip{display:inline-flex}
     </form>
     <ul class="sugg" id="sugg" hidden></ul>
   </div>
-  <div class="content"><div id="gen" class="gen" role="status" hidden></div><div id="l-menu"></div><div id="tiles"></div></div>
+  <div class="content"><div id="l-menu"></div><div id="tiles"></div></div>
   <footer class="tot" id="totals"></footer>
 </section>
 
@@ -182,16 +195,23 @@ label.chip{display:inline-flex}
 <section id="v-plan" hidden>
   <header class="top">
     <a class="ib" href="#" aria-label="Volver">←</a>
-    <h1>Plan de comidas<span class="sub" id="plan-sub"></span></h1>
+    <h1>Menú de la compra<span class="sub" id="plan-sub"></span></h1>
     <button class="ib" type="button" id="diet-open" aria-label="Texto de la dieta" title="Texto de la dieta">📄</button>
   </header>
   <div class="content">
-    <div id="plan-gen" class="gen" role="status" hidden></div>
-    <div class="planbar">
-      <button class="btn pri" type="button" id="plan-shop">🛒 Hacer la compra</button>
-      <button class="btn" type="button" id="plan-new">✨ Crear plan del mes</button>
+    <div id="plan-ctl" class="planctl">
+      <div class="row">
+        <label>Empieza el <input id="pm-start" type="date"></label>
+        <label class="nw">Días <select id="pm-days"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
+      </div>
+      <div class="planbar">
+        <button class="btn" type="button" id="pm-shuffle">🎲 Otra propuesta</button>
+        <button class="btn pri" type="button" id="pm-create">🛒 Crear lista de la compra</button>
+      </div>
+      <p class="mut">5 comidas al día sacadas de tu dieta. Toca cualquier comida para cambiarla. La comida se repite de 2 en 2 días (tupper).</p>
     </div>
     <div class="menu plan" id="plan-days"></div>
+    <div id="plan-dishes"></div>
   </div>
 </section>
 
@@ -255,12 +275,6 @@ label.chip{display:inline-flex}
     <label>Presupuesto (€) <input id="ls-budget" name="budget" inputmode="decimal" placeholder="Opcional"></label>
     <div id="ls-tpl" class="stk">
       <label>Partir de <select id="ls-from"></select></label>
-      <div id="ls-gen" class="stk" hidden>
-        <label id="ls-start-wrap">Desde el <select id="ls-start"></select></label>
-        <label>Días de compra (1–7) <input id="ls-days" type="number" inputmode="numeric" min="1" max="7" value="3"></label>
-        <p class="mut">La fruta, la verdura y el pescado se compran solo para esos días. Lo que aguanta o se congela puede cubrir la semana, y la siguiente compra ya lo tendrá en cuenta.</p>
-        <label>Preferencias para esta compra (opcional) <input id="ls-prefs" maxlength="300" placeholder="Sin salmón; comida 2 días fuera; ya tengo arroz"></label>
-      </div>
       <label class="ck"><input id="ls-prods" type="checkbox" checked> Cambiar cada artículo por mi producto escaneado, si tengo uno</label>
     </div>
     <label class="ck"><input id="ls-ask" name="ask" type="checkbox"> Pedir el precio al marcar como comprado (este dispositivo)</label>
@@ -277,20 +291,6 @@ label.chip{display:inline-flex}
     <p class="mut">Claude usa este texto para generar las listas. Si te cambian la dieta, pega aquí la nueva.</p>
     <label>Menú <textarea id="diet-text" maxlength="60000"></textarea></label>
     <div class="acts"><button class="btn pri" type="submit">Guardar</button></div>
-  </form>
-</dialog>
-
-<dialog id="d-plan">
-  <form id="f-plan" method="dialog">
-    <div class="dh"><h2 tabindex="-1" autofocus>Plan del mes</h2><button class="ib" type="button" data-close aria-label="Cerrar">✕</button></div>
-    <p class="mut">Claude reparte las opciones de tu dieta en un plan de comidas. Después haces la compra por tramos de 1 a 7 días.</p>
-    <div class="row">
-      <label>Empieza el <input id="pl-start" type="date"></label>
-      <label class="nw">Días <input id="pl-days" type="number" inputmode="numeric" min="7" max="31" value="30"></label>
-    </div>
-    <label>Preferencias (opcional) <input id="pl-prefs" maxlength="300" placeholder="Salmón 1 vez por semana; los domingos hamburguesa"></label>
-    <p class="mut" id="pl-warn" hidden>Sustituye al plan actual. Las listas ya hechas se quedan como están.</p>
-    <div class="acts"><button class="btn pri" type="submit">Generar plan</button></div>
   </form>
 </dialog>
 
@@ -533,9 +533,6 @@ function renderList(listId, list) {
   $('l-title').innerHTML = `${esc(list.name)}${list.store ? `<span class="sub">${esc(list.store)}</span>` : ''}`;
   const its = itemsOf(listId);
   renderMenu(list);
-  const g = GEN.get(listId);
-  $('gen').hidden = !g;
-  if (g) $('gen').innerHTML = g.error ? `${esc(g.error)} <button class="btn sm" type="button" id="gen-retry">Reintentar</button>` : esc(g.msg);
   const pending = its.filter((i) => !i.checked);
   const done = its.filter((i) => i.checked).sort((a, b) => (b.checkedAt || 0) - (a.checkedAt || 0));
   const groups = CATS.map((c) => ({ c, items: pending.filter((i) => (CAT.has(i.category) ? i.category : 'otros') === c.id) }))
@@ -788,14 +785,10 @@ function openList(list) {
   $('ls-tpl').hidden = !!list;
   if (!list) {
     const ls = [...S.lists.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-    $('ls-from').innerHTML = '<option value="__diet">🍽️ Del plan de comidas (Claude)</option><option value="">Lista vacía</option>' +
+    $('ls-from').innerHTML = '<option value="">Lista vacía</option>' +
       ls.map((l) => `<option value="${esc(l.id)}">${esc(l.name)} (${itemsOf(l.id).length})</option>`).join('');
-    $('ls-from').value = '__diet';
+    $('ls-from').value = ls[0]?.id || '';
     $('ls-prods').checked = true;
-    $('ls-gen').hidden = false;
-    $('ls-name').value = '';
-    $('ls-start').value = '';
-    fillGenFields();
     if (!$('ls-store').value) $('ls-store').value = 'Tesco Douglas';
   }
   $('d-list').showModal();
@@ -817,8 +810,7 @@ $('f-list').addEventListener('submit', async (e) => {
     const useProds = $('ls-prods').checked;
     try { await write(`lists/${id}`, (ref) => ref.set({ ...data, createdAt: Date.now() })); } catch { return; }
     location.hash = id;
-    if (from === '__diet') generateFromDiet(id, { start: Number($('ls-start').value) || 1, days: clampDays($('ls-days').value), prefs: $('ls-prefs').value.trim().slice(0, 300), useProds });
-    else if (from) copyItems(from, id, useProds);
+    if (from) copyItems(from, id, useProds);
   }
 });
 $('ls-del').addEventListener('click', async () => {
@@ -969,7 +961,7 @@ function matchScore(a, b) {
 }
 const relates = (forKey, itemKey) => matchScore(forKey, itemKey) >= 0.6;
 /** Tu producto guardado que mejor ocupa el hueco de alguno de estos nombres (o null). */
-function bestProductFor(keys, preferId) {
+function bestProductFor(keys, preferId, min = 0.6) {
   if (preferId && S.products.get(preferId)) return S.products.get(preferId);
   let best = null, bestScore = 0;
   for (const p of S.products.values()) {
@@ -978,7 +970,7 @@ function bestProductFor(keys, preferId) {
       ...(p.substitutes || []).filter((x) => x.keep !== false).map((x) => x.forKey || nameKey(x.for))];
     let sc = 0;
     for (const k of keys) for (const n of names) sc = Math.max(sc, matchScore(n, k));
-    if (sc < 0.6) continue;
+    if (sc < min) continue;
     sc += (p.verdict?.fit === 'bien' ? 0.05 : 0) + (p.updatedAt || 0) / 1e15;
     if (sc > bestScore) { best = p; bestScore = sc; }
   }
@@ -1328,285 +1320,395 @@ $('prods').addEventListener('click', (e) => {
 });
 
 
-// ---------- plan del mes y listas desde la dieta ----------
-const GEN = new Map(); // listId → { msg, error, opts }
-let PLANGEN = null;    // { msg } | { error } mientras se crea el plan
-const clampDays = (v) => Math.min(7, Math.max(1, Math.round(Number(v) || 3)));
-const MEALS = [['desayuno', 'Desayuno'], ['media', 'Media mañana'], ['comida', 'Comida'], ['merienda', 'Merienda'], ['cena', 'Cena']];
+// ---------- menú: leer la dieta, elegir comidas y sumar cantidades (sin IA) ----------
+const SLOTS = [
+  { id: 'desayuno', label: 'Desayuno', sec: 'desayuno' },
+  { id: 'media', label: 'Media mañana', sec: 'media' },
+  { id: 'comida', label: 'Comida', sec: 'comida' },
+  { id: 'merienda', label: 'Merienda', sec: 'media' },
+  { id: 'cena', label: 'Cena', sec: 'cena' },
+];
+const deacc = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Parte por comas (y por «. » antes de mayúscula) sin cortar dentro de paréntesis. */
+function splitTop(t) {
+  const out = [];
+  let depth = 0, cur = '';
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (ch === '(') depth++;
+    if (ch === ')') depth = Math.max(0, depth - 1);
+    const dotBreak = ch === '.' && depth === 0 && /\s/.test(t[i + 1] || '') && /[A-ZÁÉÍÓÚÑ]/.test(t[i + 2] || '');
+    if ((ch === ',' && depth === 0) || dotBreak) { if (cur.trim()) out.push(cur.trim()); cur = ''; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim().replace(/\.$/, ''));
+  return out;
+}
+
+// Nombre común para sumar el mismo alimento aunque la dieta lo escriba distinto.
+// [regex sobre el nombre sin acentos, nombre en la lista, sección, unidad preferida]
+const CANON = [
+  [/^huevo/, 'Huevos', 'lacteos', 'ud'],
+  [/^(pechuga|contramuslo|pechuga o contramuslo) de pollo|^pollo/, 'Pechuga de pollo', 'carne-pescado'],
+  [/fiambre de pechuga de pollo/, 'Fiambre de pechuga de pollo', 'carne-pescado'],
+  [/pechuga de pavo (>|\\>|en taquitos)|pavo .*90/, 'Pechuga de pavo en lonchas (>90%)', 'carne-pescado'],
+  [/^pechuga de pavo$/, 'Pechuga de pavo fresca', 'carne-pescado'],
+  [/^(taquitos de )?jamon serrano|^taquitos de jamon/, 'Jamón serrano', 'carne-pescado'],
+  [/^jamon cocido/, 'Jamón cocido extra', 'carne-pescado'],
+  [/^lomo embuchado/, 'Lomo embuchado', 'carne-pescado'],
+  [/^cinta de lomo de cerdo/, 'Lomo de cerdo (cinta)', 'carne-pescado'],
+  [/^lomo de salmon/, 'Salmón (lomos)', 'carne-pescado'],
+  [/^atun/, 'Atún al natural (latas)', 'despensa'],
+  [/^pan integral|^pan de masa madre/, 'Pan integral / masa madre', 'panaderia'],
+  [/^pan de molde/, 'Pan de molde integral', 'panaderia'],
+  [/^(tortillas? integral(es)? mexicanas?|pan de fajita integral)/, 'Tortillas integrales (wraps)', 'panaderia'],
+  [/^tomate (rallado|de ensalada|en rodajas)|^tomate( \(|$)|^tomate$/, 'Tomates', 'fruta-verdura'],
+  [/^tomate (triturado|natural)|^salsa de tomate/, 'Tomate triturado natural', 'despensa'],
+  [/^tomate frito/, 'Tomate frito', 'despensa'],
+  [/^(lechuga o rucula|lechuga|rucula|mezclum)/, 'Lechuga / rúcula', 'fruta-verdura'],
+  [/^espinacas/, 'Espinacas frescas', 'fruta-verdura'],
+  [/^champinones/, 'Champiñones laminados', 'fruta-verdura'],
+  [/^patata/, 'Patatas', 'fruta-verdura'],
+  [/^cebolla$/, 'Cebolla', 'fruta-verdura'],
+  [/^aove|aceite de oliva/, 'Aceite de oliva virgen extra', 'despensa'],
+  [/^queso havarti/, 'Queso Havarti light (lonchas)', 'lacteos'],
+  [/^queso mozzarella/, 'Mozzarella light rallada', 'lacteos'],
+  [/^queso fresco/, 'Queso fresco light / 0%', 'lacteos'],
+  [/^queso cottage/, 'Queso cottage light', 'lacteos'],
+  [/^leche desnatada/, 'Leche desnatada', 'lacteos'],
+  [/^yogur natural/, 'Yogur natural 0%', 'lacteos'],
+  [/^proteina en polvo/, 'Proteína en polvo', 'despensa'],
+  [/^crema de cacahuete/, 'Crema de cacahuete 100%', 'despensa'],
+  [/^arroz/, 'Arroz', 'despensa'],
+  [/^aguacate/, 'Aguacate', 'fruta-verdura'],
+  [/^platano/, 'Plátanos', 'fruta-verdura', 'ud'],
+  [/^manzana/, 'Manzanas', 'fruta-verdura', 'ud'],
+  [/^mandarina/, 'Mandarinas', 'fruta-verdura', 'ud'],
+  [/^kiwi o naranja/, 'Kiwis o naranjas', 'fruta-verdura', 'ud'],
+  [/^kiwi o pera/, 'Kiwis o peras', 'fruta-verdura', 'ud'],
+  [/^ajo \(/, 'Ajo', 'fruta-verdura'],
+];
+// Lo que se da por hecho que hay en casa (no entra en la compra si no lleva gramos).
+const PANTRY = /^(sal\b|pimienta|piment[oó]n|or[eé]gano|comino|canela|ajo en polvo|nuez moscada|eneldo|perejil|laurel|colorante|especias|caf[eé]|hielo|agua|edulcorante|vinagre|menta|limon,? ajo)/;
+const PIECE = /(\d+(?:[.,]\d+)?)\s*(?:-\s*\d+\s*)?(unidad(?:es)?|piezas?|lonchas?|rebanadas?|latas?|scoops?|filetes?|dientes?|lomos?|tarrinas?|nueces|bolsas?)/i;
+
+function parseIngredient(raw) {
+  const m = raw.match(/^(.*?)\s*\(([^)]*)\)\s*(.*)$/);
+  const name = (m ? `${m[1]} ${m[3]}` : raw).replace(/\s+/g, ' ').replace(/[.:]$/, '').trim();
+  const qty = m ? m[2].trim() : '';
+  const g = qty.match(/(\d+(?:[.,]\d+)?)\s*(g|gr|ml)\b/i);
+  const pc = qty.match(PIECE) || (!g && name.match(/^(\d+)\s/));
+  const key = deacc(name);
+  const c = CANON.find(([re]) => re.test(key));
+  return {
+    name, qty,
+    amount: g ? Number(g[1].replace(',', '.')) : null,
+    unit: g ? (g[2].toLowerCase() === 'ml' ? 'ml' : 'g') : null,
+    pieces: pc ? Number(String(pc[1]).replace(',', '.')) : null,
+    pieceWord: pc && pc[2] ? pc[2].toLowerCase() : null,
+    canon: c ? c[1] : name.replace(/^./, (x) => x.toUpperCase()),
+    cat: c ? c[2] : null,
+    prefer: c?.[3] || null,
+    pantry: !g && (/al gusto/i.test(qty) || PANTRY.test(key)),
+  };
+}
+
+/** Lee el texto de la dieta: apartados (#) y «Opción N: Plato — ingredientes» (o «Ingredientes:» en otra línea). */
+function parseDiet(text) {
+  const dishes = [];
+  let sec = null, cur = null;
+  for (const lineRaw of String(text).split(/\r?\n/)) {
+    const line = lineRaw.trim();
+    if (!line) continue;
+    const k = deacc(line);
+    if (/^#|^[^a-z0-9]*(desayunos?|media manana|merienda|comidas?|almuerzos?|cenas?)\b[^:]*$/.test(k) && !/^opcion/.test(k)) {
+      if (/desayuno/.test(k)) sec = 'desayuno';
+      else if (/media manana|merienda/.test(k)) sec = 'media';
+      else if (/comida|almuerzo/.test(k)) sec = 'comida';
+      else if (/cena/.test(k)) sec = 'cena';
+      cur = null;
+      continue;
+    }
+    const op = line.match(/^opci[oó]n\s*(\d+)\s*[:.-]\s*(.+)$/i);
+    if (op && sec) {
+      const [title, rest] = op[2].split(/\s+[—–]\s+/);
+      cur = { id: `${sec}-${op[1]}`, sec, n: Number(op[1]), title: title.trim().replace(/[.:]$/, ''), ingredients: [] };
+      dishes.push(cur);
+      if (rest) cur.ingredients = splitTop(rest).map(parseIngredient);
+      continue;
+    }
+    const ing = line.match(/^ingredientes\s*:\s*(.+)$/i);
+    if (ing && cur && !cur.ingredients.length) cur.ingredients = splitTop(ing[1]).map(parseIngredient);
+  }
+  return dishes.filter((d) => d.ingredients.length);
+}
+
+/** Generador pseudoaleatorio reproducible (para «otra propuesta»). */
+function rng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+
+/**
+ * Propone N días × 5 comidas.
+ * - Comida: se repite de 2 en 2 días (tupper), como permite la dieta.
+ * - El resto varía; se prefieren platos que compartan ingredientes con lo ya elegido (compra más corta).
+ */
+function proposeMenu(dishes, days, seed = Date.now()) {
+  const rand = rng(seed);
+  const bySec = (s) => dishes.filter((d) => d.sec === s);
+  const used = new Map(); // canon → veces
+  const uses = new Map(); // dishId → veces
+  const score = (d) => d.ingredients.reduce((a, i) => a + (used.has(i.canon) ? 1 : 0), 0) / d.ingredients.length
+    - (uses.get(d.id) || 0) * 2 + rand() * 0.9;
+  const take = (d) => {
+    uses.set(d.id, (uses.get(d.id) || 0) + 1);
+    for (const i of d.ingredients) used.set(i.canon, (used.get(i.canon) || 0) + 1);
+    return d.id;
+  };
+  const pick = (sec, avoid = []) => {
+    const opts = bySec(sec).filter((d) => !avoid.includes(d.id));
+    if (!opts.length) return null;
+    return take(opts.reduce((b, d) => (score(d) > score(b) ? d : b)));
+  };
+  const out = Array.from({ length: days }, () => ({}));
+  for (let i = 0; i < days; i++) {
+    const prev = out[i - 1] || {};
+    out[i].comida = i % 2 === 1 ? take(dishes.find((d) => d.id === prev.comida)) : pick('comida');
+    out[i].cena = pick('cena', [prev.cena]);
+    out[i].desayuno = pick('desayuno', [prev.desayuno]);
+    out[i].media = pick('media', [prev.media]);
+    out[i].merienda = pick('media', [out[i].media, prev.merienda]);
+  }
+  return out;
+}
+
+/** Platos únicos con sus veces (×N), en orden de comida. */
+function dishCounts(menu) {
+  const order = new Map();
+  for (const day of menu) for (const s of SLOTS) {
+    const id = day[s.id];
+    if (!id) continue;
+    const key = `${s.id}|${id}`;
+    const e = order.get(key) || { slot: s.id, id, times: 0 };
+    e.times++;
+    order.set(key, e);
+  }
+  return [...order.values()].sort((a, b) => SLOTS.findIndex((s) => s.id === a.slot) - SLOTS.findIndex((s) => s.id === b.slot));
+}
+
+/** Suma los ingredientes de todo el menú. */
+function aggregate(menu, dishes) {
+  const byId = new Map(dishes.map((d) => [d.id, d]));
+  const map = new Map();
+  for (const day of menu) for (const s of SLOTS) {
+    const d = byId.get(day[s.id]);
+    if (!d) continue;
+    for (const i of d.ingredients) {
+      if (i.pantry) continue;
+      const e = map.get(i.canon) || { name: i.canon, cat: i.cat, prefer: i.prefer, amount: 0, unit: null, pieces: 0, pieceWord: null, loose: [], dishes: new Set() };
+      if (i.amount != null) { e.amount += i.amount; e.unit = e.unit || i.unit; }
+      if (i.pieces != null) { e.pieces += i.pieces; e.pieceWord = e.pieceWord || i.pieceWord; }
+      if (i.amount == null && i.pieces == null) e.loose.push(i.qty || 'un poco');
+      e.dishes.add(d.title);
+      map.set(i.canon, e);
+    }
+  }
+  return [...map.values()];
+}
+
+const fmtQty = (n) => (Math.round(n * 10) / 10).toLocaleString('es-ES');
+const plural = (w, n) => (!w || n <= 1 || /s$/.test(w) ? w : w + (/[aeiou]$/.test(w) ? 's' : 'es'));
+/** «600 g», «6 huevos», «4 piezas (≈ 400 g)», «un puñado ×2». */
+function amountText(e) {
+  const loose = e.loose.length ? (e.loose.length > 1 ? `${e.loose[0]} ×${e.loose.length}` : e.loose[0]) : '';
+  if (e.prefer === 'ud' && e.pieces) return `${fmtQty(e.pieces)} ${e.name === 'Huevos' ? 'huevos' : (e.pieces === 1 ? 'pieza' : 'piezas')}${e.amount ? ` (≈ ${fmtQty(e.amount)} ${e.unit})` : ''}`;
+  const main = e.amount ? `${fmtQty(e.amount)} ${e.unit}` : (e.pieces ? `${fmtQty(e.pieces)} ${plural(e.pieceWord, e.pieces) || 'ud.'}` : '');
+  return [main, loose].filter(Boolean).join(' + ') || 'un poco';
+}
+
+
+/** Ingredientes de un plato multiplicados por las veces que se come. */
+function scaledIngredients(d, times) {
+  return d.ingredients.map((i) => {
+    let q;
+    if (i.amount != null) q = `${fmtQty(i.amount * times)} ${i.unit}`;
+    else if (i.pieces != null) q = `${fmtQty(i.pieces * times)} ${plural(i.pieceWord, i.pieces * times) || 'ud.'}`;
+    else q = i.qty ? `${i.qty}${times > 1 ? ` ×${times}` : ''}` : (i.pantry ? '' : 'un poco');
+    if (i.amount != null && i.pieces != null) q += ` (${fmtQty(i.pieces * times)} ${plural(i.pieceWord, i.pieces * times)})`;
+    return { name: i.name, q, pantry: i.pantry };
+  });
+}
+function parseSize(t) {
+  const m = String(t || '').toLowerCase().replace(',', '.').match(/(\d+(?:\.\d+)?)\s*(kg|g|l|ml|cl)\b/);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return { g: m[2] === 'kg' || m[2] === 'l' ? n * 1000 : m[2] === 'cl' ? n * 10 : n, unit: /l$/.test(m[2]) ? 'ml' : 'g' };
+}
+
+// ---------- vista «Menú de la compra» ----------
+const MD = (() => {
+  try { return JSON.parse(store.get('cesta.menuDraft', 'null')) || null; } catch { return null; }
+})() || {};
+const saveDraft = () => store.set('cesta.menuDraft', JSON.stringify(MD));
+let DIETC = { text: null, dishes: [] };
+function dietDishes() {
+  const text = String(S.config.get('diet')?.text || '');
+  if (text !== DIETC.text) DIETC = { text, dishes: parseDiet(text) };
+  return DIETC.dishes;
+}
+const dishById = (id) => dietDishes().find((d) => d.id === id);
 const pad2 = (n) => String(n).padStart(2, '0');
 const isoDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-function planDate(plan, n) {
-  const [y, m, d] = String(plan.startDate || isoDate(new Date())).split('-').map(Number);
-  return new Date(y, m - 1, d + n - 1);
-}
+const dayDate = (start, i) => { const [y, m, d] = String(start).split('-').map(Number); return new Date(y, m - 1, d + i); };
 const fmtDay = (d) => d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
-const dayLabel = (plan, n) => `Día ${n} · ${fmtDay(planDate(plan, n))}`;
-const planLen = (plan) => (Array.isArray(plan?.days) ? plan.days.length : 0);
-const planLists = (plan) => [...S.lists.values()].filter((l) => plan && l.planId === plan.id && Array.isArray(l.planDays));
-function coverage(plan) {
-  const by = new Map();
-  for (const l of planLists(plan)) for (let d = l.planDays[0]; d <= l.planDays[1]; d++) by.set(d, l);
-  return by;
-}
-function nextDay(plan) {
-  const ends = planLists(plan).map((l) => l.planDays[1]);
-  const n = ends.length ? Math.max(...ends) + 1 : 1;
-  return Math.min(n, Math.max(1, planLen(plan)));
-}
-const getDiet = async () => String(S.config.get('diet')?.text || '') || (await loadDiet());
-async function loadDiet() {
-  try { const snap = await S.db.doc('config/diet').get(); return snap.exists ? String(snap.data().text || '') : ''; } catch { return ''; }
-}
-const errMsg = (e, what) => ({
-  cancelled: 'Cancelado.', not_granted: 'No has permitido que la página use Claude.',
-  rate_limited: 'Has llegado al límite de uso de Claude. Prueba más tarde.', unavailable: 'Claude no está disponible en esta página.',
-  invalid_json: `Claude no devolvió ${what} con un formato válido.`, no_diet: 'Falta el texto de la dieta: pulsa 📄 Dieta y pégalo.',
-}[e?.code] || `No se pudo generar ${what}.`);
 
-// --- dieta (texto) ---
-$('diet-open').addEventListener('click', async () => {
-  $('diet-text').value = await getDiet();
+function ensureDraft(force) {
+  const dishes = dietDishes();
+  if (!dishes.length) return false;
+  MD.days = Math.min(7, Math.max(1, Number(MD.days) || 3));
+  if (!MD.start || MD.start < isoDate(new Date())) MD.start = isoDate(new Date());
+  const valid = Array.isArray(MD.menu) && MD.menu.length === MD.days &&
+    MD.menu.every((day) => SLOTS.every((s) => !day[s.id] || dishById(day[s.id])));
+  if (force || !valid) { MD.seed = (Date.now() % 1e9) + 1; MD.menu = proposeMenu(dishes, MD.days, MD.seed); }
+  saveDraft();
+  return true;
+}
+
+function renderPlan() {
+  document.title = 'Menú de la compra · Cesta';
+  const dishes = dietDishes();
+  if (!ensureDraft(false)) {
+    $('plan-sub').textContent = '';
+    $('plan-ctl').hidden = true;
+    $('plan-days').innerHTML = `<p class="empty">${S.config.get('diet')?.text
+      ? 'No reconozco el formato de tu dieta. Cada plato debe empezar por «Opción N: nombre» dentro de los apartados Desayunos, Media mañana o merienda, Comida y Cena.'
+      : 'Pulsa 📄 y pega el texto de tu dieta para empezar.'}</p>`;
+    $('plan-dishes').innerHTML = '';
+    return;
+  }
+  $('plan-ctl').hidden = false;
+  $('pm-days').value = String(MD.days);
+  $('pm-start').value = MD.start;
+  const end = dayDate(MD.start, MD.days - 1);
+  $('plan-sub').textContent = `${MD.days} día(s) · ${fmtDay(dayDate(MD.start, 0))}${MD.days > 1 ? ` – ${fmtDay(end)}` : ''}`;
+  const optsFor = (sec, sel) => dishes.filter((d) => d.sec === sec)
+    .map((d) => `<option value="${esc(d.id)}"${d.id === sel ? ' selected' : ''}>${esc(d.title)}</option>`).join('');
+  $('plan-days').innerHTML = MD.menu.map((day, i) => `<div class="day"><b>Día ${i + 1} · ${esc(fmtDay(dayDate(MD.start, i)))}</b>
+    ${SLOTS.map((s) => `<label class="slot"><span>${s.label}</span><select data-day="${i}" data-slot="${s.id}">${optsFor(s.sec, day[s.id])}</select></label>`).join('')}</div>`).join('');
+  const counts = dishCounts(MD.menu);
+  const items = aggregate(MD.menu, dishes);
+  $('plan-dishes').innerHTML = `<h3 class="sec">🍽️ Platos de estos días (${counts.length})</h3>
+    ${counts.map((c) => dishCard(c.slot, dishById(c.id), c.times)).join('')}
+    <p class="mut">Al crear la lista se suman los ingredientes: ${items.length} artículos. Sal, especias y lo que pone «al gusto» se dan por hechos en casa.</p>`;
+}
+function dishCard(slot, d, times) {
+  if (!d) return '';
+  const label = SLOTS.find((s) => s.id === slot)?.label || '';
+  return `<div class="dish"><div class="dt"><span class="mut">${esc(label)}</span> <b>${esc(d.title)}</b>${times > 1 ? ` <span class="badge">×${times}</span>` : ''}</div>
+    <ul>${scaledIngredients(d, times).map((x) => `<li${x.pantry ? ' class="mut"' : ''}>${esc(x.name)}${x.q ? ` <b>${esc(x.q)}</b>` : ''}${x.pantry ? ' (en casa)' : ''}</li>`).join('')}</ul></div>`;
+}
+
+$('plan-days').addEventListener('change', (e) => {
+  const sel = e.target.closest('select[data-day]');
+  if (!sel) return;
+  MD.menu[Number(sel.dataset.day)][sel.dataset.slot] = sel.value;
+  saveDraft();
+  renderPlan();
+});
+$('pm-days').addEventListener('change', () => {
+  const n = Math.min(7, Math.max(1, Number($('pm-days').value) || 3));
+  const dishes = dietDishes();
+  if (n > MD.menu.length) {
+    // Añade días nuevos sin tocar los que ya has elegido.
+    const extra = proposeMenu(dishes, n, MD.seed).slice(MD.menu.length);
+    MD.menu = [...MD.menu, ...extra];
+  } else MD.menu = MD.menu.slice(0, n);
+  MD.days = n;
+  saveDraft();
+  renderPlan();
+});
+$('pm-start').addEventListener('change', () => { MD.start = $('pm-start').value || isoDate(new Date()); saveDraft(); renderPlan(); });
+$('pm-shuffle').addEventListener('click', () => { ensureDraft(true); renderPlan(); toast('Otra propuesta'); });
+
+$('pm-create').addEventListener('click', async () => {
+  const dishes = dietDishes();
+  if (!dishes.length || !MD.menu?.length) return;
+  const counts = dishCounts(MD.menu);
+  const agg = aggregate(MD.menu, dishes);
+  const end = dayDate(MD.start, MD.days - 1);
+  const listId = newId('l');
+  const now = Date.now();
+  const list = {
+    name: `Compra ${fmtDay(dayDate(MD.start, 0))}${MD.days > 1 ? ` – ${fmtDay(end)}` : ''}`.slice(0, 80),
+    store: 'Tesco Douglas', budget: null, createdAt: now, updatedAt: now,
+    menu: MD.menu.map((day, i) => ({ label: `Día ${i + 1} · ${fmtDay(dayDate(MD.start, i))}`,
+      ...Object.fromEntries(SLOTS.map((s) => [s.id, dishById(day[s.id])?.title || ''])) })),
+    dishes: counts.map((c) => {
+      const d = dishById(c.id);
+      return { slot: c.slot, title: d.title, times: c.times, ingredients: scaledIngredients(d, c.times) };
+    }),
+  };
+  try { await write(`lists/${listId}`, (ref) => ref.set(list)); } catch { return; }
+  let fromProds = 0;
+  await Promise.all(agg.map((e, n) => {
+    const key = nameKey(e.name);
+    const p = bestProductFor([key], null, 0.95);
+    let name = e.name, count = 1, amount = amountText(e), extra = '';
+    if (p) {
+      fromProds++;
+      name = prodTitle(p).slice(0, 120);
+      const size = parseSize(p.size);
+      if (size && e.amount && size.unit === (e.unit === 'ml' ? 'ml' : 'g')) {
+        count = Math.max(1, Math.ceil(e.amount / size.g));
+        const left = count * size.g - e.amount;
+        amount = `${amount} → ${count} × ${p.size}`;
+        if (left >= size.g * 0.15) extra = `Sobran ≈ ${fmtQty(left)} ${size.unit}`;
+      }
+    }
+    const nk = nameKey(name);
+    const item = {
+      listId, name, nameKey: nk, ingredient: e.name, productId: p ? p.id : null, amount: amount.slice(0, 60), count,
+      unitPrice: S.catalog.get(docId(nk))?.lastPrice ?? null,
+      category: CAT.has(e.cat) ? e.cat : (p && CAT.has(p.category) ? p.category : guessCat(nameKey(e.name))),
+      note: [`Para: ${[...e.dishes].join(', ')}`, extra].filter(Boolean).join(' · ').slice(0, 300),
+      onOffer: false, checked: false, checkedAt: null, createdAt: now + n,
+    };
+    return write(`items/${newId('i')}`, (ref) => ref.set(item)).catch(() => {});
+  }));
+  location.hash = listId;
+  toast(`Lista creada: ${agg.length} artículos${fromProds ? `, ${fromProds} con tus productos` : ''}`);
+});
+
+// --- texto de la dieta ---
+$('diet-open').addEventListener('click', () => {
+  $('diet-text').value = String(S.config.get('diet')?.text || '');
   $('d-diet').showModal();
 });
 $('f-diet').addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = $('diet-text').value.trim();
   $('d-diet').close();
-  await write('config/diet', (ref) => ref.set({ text, updatedAt: Date.now() })).catch(() => {});
-  toast('Dieta guardada');
+  try { await write('config/diet', (ref) => ref.set({ text, updatedAt: Date.now() })); } catch { return; }
+  S.config.set('diet', { text });
+  const n = parseDiet(text).length;
+  toast(n ? `Dieta guardada: ${n} platos reconocidos` : 'Guardada, pero no reconozco ningún plato');
+  MD.menu = null;
+  render();
 });
 
-// --- plan del mes ---
-function planPrompt(diet, { days, prefs, startDate }) {
-  const plan = { startDate };
-  const cal = Array.from({ length: days }, (_, i) => `Día ${i + 1} = ${planDate(plan, i + 1).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}`);
-  return `Eres un planificador de menús. Abajo está el documento de la dieta de la persona: para cada comida hay varias opciones con ingredientes y gramos.
-
-Tarea: haz el plan de comidas de ${days} días.
-- Cada día lleva: "desayuno" (de DESAYUNOS), "media" y "merienda" (de MEDIA MAÑANA o MERIENDA) y "comida" y "cena" (de sus apartados).
-- Escribe el nombre del plato tal como sale en el documento, sin «Opción N».
-- Reparte todas las opciones a lo largo del plan. No repitas el mismo plato más de 2 días seguidos; la comida sí puede repetirse 2 días seguidos (tupper).
-- Piensa en semanas (días 1–7, 8–14, …): dentro de una semana prefiere platos que compartan ingredientes frescos, para comprar poco y que no se estropee nada.
-${prefs ? `- Preferencias de la persona (tienen prioridad): ${prefs}\n` : ''}
-Responde SOLO con un objeto JSON: {"days": [{"desayuno": "…", "media": "…", "comida": "…", "merienda": "…", "cena": "…"}, … ${days} en total]}
-
-CALENDARIO:
-${cal.join('\n')}
-
-DOCUMENTO DE LA DIETA:
-${diet}`;
-}
-async function generatePlan(opts, onMsg = () => {}) {
-  const diet = await getDiet();
-  if (!diet) throw { code: 'no_diet' };
-  const sample = await getSample();
-  if (!sample) throw { code: 'unavailable' };
-  onMsg(`Claude está preparando el plan de ${opts.days} días… puede tardar un par de minutos.`);
-  const out = await sample.json(planPrompt(diet, opts));
-  const days = (Array.isArray(out?.days) ? out.days : []).slice(0, 31)
-    .map((d) => Object.fromEntries(MEALS.map(([k]) => [k, String(d?.[k] || '').slice(0, 160)])))
-    .filter((d) => MEALS.some(([k]) => d[k]));
-  if (days.length < Math.min(7, opts.days)) throw { code: 'invalid_json' };
-  const plan = { id: newId('pl'), startDate: opts.startDate, days, prefs: opts.prefs || '', createdAt: Date.now() };
-  await write('config/plan', (ref) => ref.set(plan));
-  S.config.set('plan', plan);
-  return plan;
-}
-$('plan-new').addEventListener('click', () => {
-  $('pl-start').value = isoDate(new Date());
-  $('pl-days').value = 30;
-  $('pl-prefs').value = S.config.get('plan')?.prefs || '';
-  $('pl-warn').hidden = !S.config.get('plan');
-  $('d-plan').showModal();
-});
-$('f-plan').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const opts = { startDate: $('pl-start').value || isoDate(new Date()), days: Math.min(31, Math.max(7, Math.round(Number($('pl-days').value) || 30))), prefs: $('pl-prefs').value.trim().slice(0, 300) };
-  $('d-plan').close();
-  PLANGEN = { msg: 'Preparando…' }; render();
-  try {
-    await generatePlan(opts, (msg) => { PLANGEN = { msg }; render(); });
-    PLANGEN = null; render();
-    toast('Plan listo');
-  } catch (err) {
-    PLANGEN = { error: errMsg(err, 'el plan'), opts }; render();
-  }
-});
-$('plan-shop').addEventListener('click', () => openList(null));
-
-function renderPlan() {
-  document.title = 'Plan de comidas · Cesta';
-  const plan = S.config.get('plan');
-  const n = planLen(plan);
-  $('plan-sub').textContent = n ? `${n} días · desde ${fmtDay(planDate(plan, 1))}` : 'Sin plan';
-  $('plan-gen').hidden = !PLANGEN;
-  if (PLANGEN) $('plan-gen').textContent = PLANGEN.error || PLANGEN.msg;
-  $('plan-shop').hidden = !n;
-  $('plan-new').textContent = n ? '🔄 Nuevo plan' : '✨ Crear plan del mes';
-  if (!n) {
-    $('plan-days').innerHTML = '<p class="empty">Claude reparte las opciones de tu dieta en un plan de un mes. Luego haces la compra por tramos de 1 a 7 días.</p>';
-    return;
-  }
-  const cov = coverage(plan);
-  const today = isoDate(new Date());
-  $('plan-days').innerHTML = plan.days.map((d, i) => {
-    const day = i + 1;
-    const l = cov.get(day);
-    const isToday = isoDate(planDate(plan, day)) === today;
-    return `<div class="day${isToday ? ' today' : ''}"><b>${esc(dayLabel(plan, day))}${isToday ? ' · hoy' : ''}
-      ${l ? `<a class="badge" href="#${esc(l.id)}">🛒 ${esc(l.name)}</a>` : ''}</b>
-      <dl>${MEALS.filter(([k]) => d[k]).map(([k, lb]) => `<dt>${lb}</dt><dd>${esc(d[k])}</dd>`).join('')}</dl></div>`;
-  }).join('');
-}
-
-// --- diálogo de nueva lista: tramo del plan ---
-let autoName = '';
-function fillGenFields() {
-  const plan = S.config.get('plan');
-  const n = planLen(plan);
-  $('ls-start-wrap').hidden = !n;
-  if (n) {
-    const cov = coverage(plan);
-    const cur = Number($('ls-start').value) || nextDay(plan);
-    $('ls-start').innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i + 1}">${esc(dayLabel(plan, i + 1))}${cov.has(i + 1) ? ' · ya en lista' : ''}</option>`).join('');
-    $('ls-start').value = String(Math.min(cur, n));
-  }
-  updateAutoName();
-}
-function updateAutoName() {
-  if ($('ls-name').value && $('ls-name').value !== autoName) return;
-  const plan = S.config.get('plan');
-  const days = clampDays($('ls-days').value);
-  if (planLen(plan)) {
-    const s = Number($('ls-start').value) || 1;
-    const e = Math.min(planLen(plan), s + days - 1);
-    autoName = `Compra ${fmtDay(planDate(plan, s))}${e > s ? ` – ${fmtDay(planDate(plan, e))}` : ''}`;
-  } else autoName = `Dieta – ${days} días`;
-  $('ls-name').value = autoName;
-}
-$('ls-from').addEventListener('change', () => {
-  $('ls-gen').hidden = $('ls-from').value !== '__diet';
-  if ($('ls-from').value === '__diet') fillGenFields();
-});
-$('ls-days').addEventListener('input', updateAutoName);
-$('ls-start').addEventListener('change', updateAutoName);
-
+// --- menú y platos dentro de una lista ---
 function renderMenu(list) {
   const m = Array.isArray(list.menu) ? list.menu : [];
+  const ds = Array.isArray(list.dishes) ? list.dishes : [];
   const open = $('l-menu').querySelector('details')?.open;
-  $('l-menu').innerHTML = m.length ? `<details class="menu"${open ? ' open' : ''}><summary>🍽️ Menú de ${m.length} día(s)</summary>
-    ${m.map((d, n) => `<div class="day"><b>${esc(d.label || `Día ${n + 1}`)}</b><dl>${MEALS.filter(([k]) => d[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(d[k])}</dd>`).join('')}</dl></div>`).join('')}
+  $('l-menu').innerHTML = m.length || ds.length ? `<details class="menu"${open ? ' open' : ''}><summary>🍽️ Menú: ${m.length} día(s), ${ds.length} platos</summary>
+    ${ds.length ? `<h3 class="sec">Platos y cantidades</h3>${ds.map((d) => `<div class="dish"><div class="dt"><span class="mut">${esc(SLOTS.find((s) => s.id === d.slot)?.label || '')}</span> <b>${esc(d.title)}</b>${d.times > 1 ? ` <span class="badge">×${d.times}</span>` : ''}</div>
+      <ul>${(d.ingredients || []).map((x) => `<li${x.pantry ? ' class="mut"' : ''}>${esc(x.name)}${x.q ? ` <b>${esc(x.q)}</b>` : ''}${x.pantry ? ' (en casa)' : ''}</li>`).join('')}</ul></div>`).join('')}` : ''}
+    ${m.length ? `<h3 class="sec">Día a día</h3>${m.map((d, n) => `<div class="day"><b>${esc(d.label || `Día ${n + 1}`)}</b><dl>${SLOTS.filter((s) => d[s.id]).map((s) => `<dt>${s.label}</dt><dd>${esc(d[s.id])}</dd>`).join('')}</dl></div>`).join('')}` : ''}
     ${list.menuNote ? `<p class="mut">${esc(list.menuNote)}</p>` : ''}</details>` : '';
 }
-
-// --- lista de la compra para un tramo del plan ---
-function listPrompt(diet, plan, { s, e, w, prefs, useProds }) {
-  const N = planLen(plan);
-  const fmtMeals = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => {
-    const d = plan.days[from + i - 1];
-    return `${dayLabel(plan, from + i)}: ${MEALS.filter(([k]) => d[k]).map(([k, l]) => `${l}: ${d[k]}`).join(' | ')}`;
-  }).join('\n');
-  const stock = [];
-  for (const l of planLists(plan)) {
-    for (const it of itemsOf(l.id)) {
-      if ((it.coversUntil || l.planDays[1]) >= s && l.planDays[0] < s) {
-        stock.push(`- ${it.ingredient || it.name} (${[it.count > 1 ? `${it.count} x` : '', it.amount].filter(Boolean).join(' ') || 'sin cantidad'}): cubre hasta el día ${it.coversUntil || l.planDays[1]}${it.checked ? '' : ' (aún sin marcar como comprado)'}`);
-      }
-    }
-  }
-  const prods = useProds ? [...S.products.values()].filter((p) => p.verdict?.fit !== 'evitar').map((p) => ({
-    id: p.id, producto: prodTitle(p), envase: p.size || '', sustituye_a: (p.substitutes || []).filter((x) => x.keep !== false).map((x) => x.for),
-  })) : [];
-  const known = [...S.catalog.values()].sort((a, b) => (b.timesBought || 0) - (a.timesBought || 0)).slice(0, 80).map((c) => c.name);
-  return `Eres un planificador de compras para Tesco Irlanda. La persona sigue un plan de comidas de ${N} días sacado de su dieta (documento abajo, con los gramos de cada plato).
-
-Tarea: la lista de la compra para los DÍAS ${s} a ${e} del plan.
-
-Cómo calcular:
-1. Suma los gramos de cada ingrediente de los platos de los días ${s}–${e} según el documento. Junta un mismo ingrediente en una sola línea.
-2. Resta lo que ya hay en casa (YA COMPRADO) si cubre esos días.
-3. Decide hasta qué día del plan cubre cada compra ("coversUntilDay", entre ${e} y ${N}):
-   - Frescos que se estropean en pocos días (fruta, verdura, hojas de ensalada, pan fresco, pescado fresco): solo para los días ${s}–${e}; coversUntilDay = ${e}.
-   - Lo que aguanta una semana o se congela bien (carne y pollo frescos, carne picada, huevos, yogures, quesos, fiambres envasados, pan de molde, tortillas): si el envase habitual alcanza o compensa (p. ej. un paquete de 1 kg de pollo), compra para cubrir también los días siguientes hasta como mucho el día ${w}, según lo que pida el menú de esos días (abajo). Si no compensa, solo para ${s}–${e}.
-   - Despensa y congelados (arroz, pasta, legumbres y conservas, botes, aceite, avena, proteína en polvo, crema de cacahuete, verduras congeladas): un envase normal; coversUntilDay = el último día del plan que cubre ese envase según el consumo del menú (puede pasar del día ${w}).
-4. Pasa cada cantidad a lo que se compra en un supermercado irlandés: envases o piezas típicos («2 paquetes de 300 g», «6 huevos», «1 bote de 400 g»).
-5. No incluyas sal, pimienta, especias secas, agua, café ni edulcorante, salvo que lo pidan las preferencias; el aceite de oliva sí.
-${prefs ? `6. Preferencias de esta compra (tienen prioridad): ${prefs}\n` : ''}${prods.length ? `- PRODUCTOS GUARDADOS: cuando un ingrediente se cubra con uno, usa ese producto: su "id" en "productId" y su nombre exacto en "name"; calcula "count" con su envase.\n` : ''}${known.length ? `- Si un artículo coincide con uno de los NOMBRES YA USADOS, escribe ese nombre exacto.\n` : ''}
-Responde SOLO con un objeto JSON:
-{"items": [{"name": "artículo", "ingredient": "ingrediente tal como sale en la dieta", "amount": "cantidad a comprar en texto", "count": número de unidades o envases, "category": "uno de: ${CATS.map((c) => c.id).join(', ')}", "productId": "id o null", "coversUntilDay": número, "note": "para qué platos, muy breve"}],
- "note": "1 frase con avisos útiles (p. ej. qué congelar), o \\"\\""}
-
-MENÚ DE LOS DÍAS ${s}–${e} (lo que hay que cubrir):
-${fmtMeals(s, e)}
-${w > e ? `\nMENÚ DE LOS DÍAS ${e + 1}–${w} (solo para decidir si compensa comprar ya lo que aguanta):\n${fmtMeals(e + 1, w)}\n` : ''}
-YA COMPRADO EN LISTAS ANTERIORES:
-${stock.length ? stock.join('\n') : '- nada'}
-${prods.length ? `\nPRODUCTOS GUARDADOS:\n${JSON.stringify(prods)}\n` : ''}${known.length ? `\nNOMBRES YA USADOS:\n${known.join(' | ')}\n` : ''}
-DOCUMENTO DE LA DIETA:
-${diet}`;
-}
-
-async function generateFromDiet(listId, opts) {
-  const set = (v) => { GEN.set(listId, { ...v, opts }); render(); };
-  set({ msg: 'Preparando…' });
-  try {
-    const diet = await getDiet();
-    if (!diet) throw { code: 'no_diet' };
-    let plan = S.config.get('plan');
-    if (!planLen(plan)) {
-      plan = await generatePlan({ startDate: isoDate(new Date()), days: 30, prefs: '' },
-        (msg) => set({ msg: `No tenías plan del mes: ${msg[0].toLowerCase()}${msg.slice(1)}` }));
-      opts = { ...opts, start: 1 };
-    }
-    const N = planLen(plan);
-    const s = Math.min(N, Math.max(1, opts.start || 1));
-    const e = Math.min(N, s + opts.days - 1);
-    const w = Math.min(N, s + 6);
-    set({ msg: `Claude está calculando la compra de los días ${s}–${e}… puede tardar un minuto.` });
-    const sample = await getSample();
-    if (!sample) throw { code: 'unavailable' };
-    const out = await sample.json(listPrompt(diet, plan, { s, e, w, prefs: opts.prefs, useProds: opts.useProds }));
-    const raw = Array.isArray(out?.items) ? out.items : [];
-    if (!raw.length) throw { code: 'invalid_json' };
-    const now = Date.now();
-    let fromProds = 0, longer = 0;
-    await Promise.all(raw.slice(0, 80).map((r, n) => {
-      const p = r?.productId && S.products.get(String(r.productId));
-      let name = String(r?.name || r?.ingredient || '').trim().slice(0, 120);
-      if (p) { name = prodTitle(p).slice(0, 120); fromProds++; }
-      if (!name) return null;
-      const key = nameKey(name);
-      const until = Math.min(N, Math.max(e, Math.round(Number(r?.coversUntilDay) || e)));
-      if (until > e) longer++;
-      const note = [String(r?.note || '').trim(), until > e ? `Cubre hasta el día ${until} (${fmtDay(planDate(plan, until))})` : '']
-        .filter(Boolean).join(' · ').slice(0, 300);
-      const item = {
-        listId, name, nameKey: key, ingredient: String(r?.ingredient || name).slice(0, 120),
-        productId: p ? p.id : null, amount: String(r?.amount || '').slice(0, 60),
-        count: Math.min(99, Math.max(1, Math.round(Number(r?.count) || 1))), coversUntil: until,
-        unitPrice: S.catalog.get(docId(key))?.lastPrice ?? null,
-        category: CAT.has(r?.category) ? r.category : (p && CAT.has(p.category) ? p.category : guessCat(key)),
-        note, onOffer: false, checked: false, checkedAt: null, createdAt: now + n,
-      };
-      return write(`items/${newId('i')}`, (ref) => ref.set(item)).catch(() => {});
-    }));
-    const menu = Array.from({ length: e - s + 1 }, (_, i) => ({ label: dayLabel(plan, s + i), ...plan.days[s + i - 1] }));
-    await write(`lists/${listId}`, (ref) => ref.update({
-      planId: plan.id, planDays: [s, e], menu, menuNote: String(out?.note || '').slice(0, 300), updatedAt: Date.now(),
-    })).catch(() => {});
-    GEN.delete(listId); render();
-    toast(`Lista preparada: ${raw.length} artículos${fromProds ? `, ${fromProds} con tus productos` : ''}${longer ? `, ${longer} para más días` : ''}`);
-  } catch (err) {
-    set({ error: errMsg(err, 'la lista') });
-  }
-}
-$('tiles').parentElement.addEventListener('click', (e) => {
-  if (!e.target.closest('#gen-retry')) return;
-  const listId = S.route?.list;
-  const g = GEN.get(listId);
-  if (g?.opts && !itemsOf(listId).length) generateFromDiet(listId, g.opts);
-  else { GEN.delete(listId); render(); }
-});
 
 $('prods-back').addEventListener('click', (e) => { e.preventDefault(); location.hash = S.lastList && S.lists.has(S.lastList) ? S.lastList : ''; });
 
