@@ -223,6 +223,10 @@ label.chip{display:inline-flex}
     <label>Nombre <input id="ls-name" name="name" required maxlength="80" placeholder="Compra semanal"></label>
     <label>Tienda <input id="ls-store" name="store" maxlength="80" placeholder="Tesco Douglas"></label>
     <label>Presupuesto (€) <input id="ls-budget" name="budget" inputmode="decimal" placeholder="Opcional"></label>
+    <div id="ls-tpl" class="stk">
+      <label>Partir de <select id="ls-from"></select></label>
+      <label class="ck"><input id="ls-prods" type="checkbox" checked> Cambiar cada artículo por mi producto escaneado, si tengo uno</label>
+    </div>
     <label class="ck"><input id="ls-ask" name="ask" type="checkbox"> Pedir el precio al marcar como comprado (este dispositivo)</label>
     <div class="acts">
       <button class="btn dan" type="button" id="ls-del" hidden>Borrar lista</button>
@@ -525,19 +529,32 @@ async function addItem(raw, fromCat) {
   const m = name.match(/^(\d+(?:[.,]\d+)?)\s*x\s+(.+)$/i);
   if (m) { count = Number(m[1].replace(',', '.')) || 1; name = m[2].trim(); }
   if (!name || !S.route) return;
-  const key = nameKey(name);
+  let key = nameKey(name);
+  const typed = name;
+  const prod = !fromCat && bestProductFor([key]);
+  if (prod) { name = prodTitle(prod); key = nameKey(name); }
   const known = fromCat || S.catalog.get(docId(key));
   const item = {
     listId: S.route.list, name: name.slice(0, 120), nameKey: key, amount: '', count,
     unitPrice: known?.lastPrice ?? null, category: known?.category || guessCat(key),
     note: '', onOffer: false, checked: false, checkedAt: null, createdAt: Date.now(),
   };
+  if (prod) {
+    Object.assign(item, { productId: prod.id, ingredient: typed.slice(0, 120), amount: prod.size || '',
+      category: CAT.has(prod.category) ? prod.category : item.category, note: substituteNote(prod, typed) });
+  }
   const id = newId('i');
   $('add-input').value = '';
   hideSugg();
   await write(`items/${id}`, (ref) => ref.set(item)).catch(() => {});
   touchList(item.listId);
   touchCatalog({ ...item, id });
+  if (prod) {
+    toast(`Usado tu producto: ${item.name}`, {
+      label: 'Deshacer',
+      run: () => write(`items/${id}`, (ref) => ref.update({ name: typed.slice(0, 120), nameKey: nameKey(typed), productId: null, note: '', amount: '' })).catch(() => {}),
+    });
+  }
 }
 
 function touchList(listId) {
@@ -575,13 +592,20 @@ function showSugg(term) {
   const clean = nameKey(term.replace(/^\d+(?:[.,]\d+)?\s*x\s+/i, ''));
   if (clean.length < 2) return hideSugg();
   const inList = new Set(itemsOf(S.route?.list).filter((i) => !i.checked).map((i) => i.nameKey));
-  sugg = [...S.catalog.values()]
-    .filter((c) => c.nameKey?.includes(clean) && !inList.has(c.nameKey))
-    .sort((a, b) => (b.nameKey.startsWith(clean) - a.nameKey.startsWith(clean)) || ((b.timesBought || 0) - (a.timesBought || 0)))
+  const prods = [...S.products.values()]
+    .filter((p) => p.verdict?.fit !== 'evitar' && !inList.has(nameKey(prodTitle(p))) &&
+      (nameKey(prodTitle(p)).includes(clean) || (p.substitutes || []).some((x) => x.keep !== false && (x.forKey || nameKey(x.for)).includes(clean))))
+    .slice(0, 3)
+    .map((p) => ({ product: p, name: prodTitle(p), nameKey: nameKey(prodTitle(p)), category: p.category,
+      lastPrice: S.catalog.get(docId(nameKey(prodTitle(p))))?.lastPrice }));
+  const taken = new Set(prods.map((x) => x.nameKey));
+  sugg = [...prods, ...[...S.catalog.values()]
+    .filter((c) => c.nameKey?.includes(clean) && !inList.has(c.nameKey) && !taken.has(c.nameKey))
+    .sort((a, b) => (b.nameKey.startsWith(clean) - a.nameKey.startsWith(clean)) || ((b.timesBought || 0) - (a.timesBought || 0)))]
     .slice(0, 8);
   if (!sugg.length) return hideSugg();
   $('sugg').innerHTML = sugg.map((s, n) => `<li><button type="button" data-sugg="${n}">
-    <span>${emojiFor(s.nameKey, s.category)} ${esc(s.name)}</span><span class="mut">${s.lastPrice != null ? money(s.lastPrice) : ''}</span></button></li>`).join('');
+    <span>${s.product ? '🏷️' : emojiFor(s.nameKey, s.category)} ${esc(s.name)}</span><span class="mut">${s.lastPrice != null ? money(s.lastPrice) : ''}</span></button></li>`).join('');
   $('sugg').hidden = false;
 }
 
@@ -695,6 +719,14 @@ function openList(list) {
   $('ls-budget').value = list?.budget != null ? String(list.budget).replace('.', ',') : '';
   $('ls-ask').checked = askPrice();
   $('ls-del').hidden = !list;
+  $('ls-tpl').hidden = !!list;
+  if (!list) {
+    const ls = [...S.lists.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    $('ls-from').innerHTML = '<option value="">Lista vacía</option>' +
+      ls.map((l) => `<option value="${esc(l.id)}">${esc(l.name)} (${itemsOf(l.id).length})</option>`).join('');
+    $('ls-from').value = ls[0]?.id || '';
+    $('ls-prods').checked = true;
+  }
   $('d-list').showModal();
 }
 $('f-list').addEventListener('submit', async (e) => {
@@ -710,8 +742,11 @@ $('f-list').addEventListener('submit', async (e) => {
     write(`lists/${S.editingList}`, (ref) => ref.update(data)).catch(() => {});
   } else {
     const id = newId('l');
-    await write(`lists/${id}`, (ref) => ref.set({ ...data, createdAt: Date.now() })).catch(() => {});
+    const from = $('ls-from').value;
+    const useProds = $('ls-prods').checked;
+    try { await write(`lists/${id}`, (ref) => ref.set({ ...data, createdAt: Date.now() })); } catch { return; }
     location.hash = id;
+    if (from) copyItems(from, id, useProds);
   }
 });
 $('ls-del').addEventListener('click', async () => {
@@ -762,7 +797,9 @@ $('add-input').addEventListener('input', (e) => { clearTimeout(suggTimer); suggT
 $('add-input').addEventListener('keydown', (e) => { if (e.key === 'Escape') hideSugg(); });
 $('sugg').addEventListener('click', (e) => {
   const b = e.target.closest('[data-sugg]');
-  if (b) { const s = sugg[Number(b.dataset.sugg)]; addItem(s.name, s); }
+  if (!b) return;
+  const s = sugg[Number(b.dataset.sugg)];
+  if (s.product && S.route?.list) { $('add-input').value = ''; hideSugg(); addProductToList(s.product, S.route.list); } else addItem(s.name, s);
 });
 document.addEventListener('click', (e) => { if (!e.target.closest('.add')) hideSugg(); });
 addEventListener('hashchange', route);
@@ -844,13 +881,60 @@ const num = (v) => {
   const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.').replace(/[^\d.]/g, ''));
   return Number.isFinite(n) ? Math.round(n * 10) / 10 : null;
 };
-const sig = (k) => String(k).split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
-/** ¿El sustituto apunta a este artículo? Igualdad o palabras significativas compartidas. */
-function relates(forKey, itemKey) {
-  if (!forKey || !itemKey) return false;
-  if (forKey === itemKey || forKey.includes(itemKey) || itemKey.includes(forKey)) return true;
-  const a = new Set(sig(forKey));
-  return sig(itemKey).some((w) => a.has(w));
+const STOP = new Set(['with', 'from', 'tesco', 'pack', 'para', 'tipo', 'bote', 'sobre', 'unidades', 'carne']);
+const sig = (k) => [...new Set(String(k).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.has(w) && !/^\d/.test(w)))];
+/** Parecido entre dos nombres (0–1): igual, uno contiene al otro, o comparten la mayoría de palabras clave. */
+function matchScore(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const short = a.length < b.length ? a : b;
+  if (short.length >= 5 && (a.includes(b) || b.includes(a))) return 0.9;
+  const A = sig(a), B = new Set(sig(b));
+  const shared = A.filter((w) => B.has(w)).length;
+  const min = Math.min(A.length, B.size);
+  if (!min || (shared < 2 && min > 1)) return 0;
+  return shared / min;
+}
+const relates = (forKey, itemKey) => matchScore(forKey, itemKey) >= 0.6;
+/** Tu producto guardado que mejor ocupa el hueco de alguno de estos nombres (o null). */
+function bestProductFor(keys, preferId) {
+  if (preferId && S.products.get(preferId)) return S.products.get(preferId);
+  let best = null, bestScore = 0;
+  for (const p of S.products.values()) {
+    if (p.verdict?.fit === 'evitar') continue;
+    const names = [nameKey(prodTitle(p)), nameKey(p.name || ''),
+      ...(p.substitutes || []).filter((x) => x.keep !== false).map((x) => x.forKey || nameKey(x.for))];
+    let sc = 0;
+    for (const k of keys) for (const n of names) sc = Math.max(sc, matchScore(n, k));
+    if (sc < 0.6) continue;
+    sc += (p.verdict?.fit === 'bien' ? 0.05 : 0) + (p.updatedAt || 0) / 1e15;
+    if (sc > bestScore) { best = p; bestScore = sc; }
+  }
+  return best;
+}
+/** Copia los artículos de una lista a otra nueva, cambiando cada uno por tu producto si lo tienes. */
+async function copyItems(fromId, toId, useProds) {
+  const src = itemsOf(fromId);
+  let swapped = 0;
+  const now = Date.now();
+  await Promise.all(src.map((it, n) => {
+    const ingredient = it.ingredient || it.name;
+    const p = useProds && bestProductFor([nameKey(ingredient), it.nameKey], it.productId);
+    const title = p ? prodTitle(p).slice(0, 120) : it.name;
+    const key = nameKey(title);
+    if (p && key !== it.nameKey) swapped++;
+    const item = {
+      listId: toId, name: title, nameKey: key, ingredient, productId: p ? p.id : (it.productId || null),
+      amount: it.amount || (p?.size ?? ''), count: it.count || 1,
+      unitPrice: S.catalog.get(docId(key))?.lastPrice ?? (p ? null : it.unitPrice ?? null),
+      category: p && CAT.has(p.category) ? p.category : it.category,
+      note: p && key !== it.nameKey ? substituteNote(p, ingredient) : (it.note || ''),
+      onOffer: false, checked: false, checkedAt: null, createdAt: now + n,
+    };
+    return write(`items/${newId('i')}`, (ref) => ref.set(item)).catch(() => {});
+  }));
+  touchList(toId);
+  toast(src.length ? `${src.length} artículos copiados${swapped ? `, ${swapped} con tus productos` : ''}` : 'La lista de origen estaba vacía');
 }
 const prodTitle = (p) => [p.brand, p.name].filter(Boolean).join(' ');
 const nutLine = (p) => {
@@ -1029,6 +1113,12 @@ function collectProduct() {
   const subs = (SC.analysis?.substitutes || []).map((x, n) => ({
     ...x, forKey: nameKey(x.for), keep: !!$('s-subs').querySelector(`[data-sub="${n}"]`)?.checked,
   }));
+  const target = SC.forItem && S.items.get(SC.forItem);
+  if (target) {
+    for (const f of [target.ingredient, target.name].filter(Boolean)) {
+      if (!subs.some((x) => x.keep && relates(x.forKey, nameKey(f)))) subs.push({ for: f.slice(0, 120), forKey: nameKey(f), note: '', keep: true });
+    }
+  }
   return {
     name, brand: $('s-brand').value.trim().slice(0, 80), size: $('s-size').value.trim().slice(0, 30),
     barcode: $('s-barcode').value.replace(/\D/g, '').slice(0, 20), category: $('s-cat').value,
@@ -1092,6 +1182,7 @@ async function addProductToList(p, listId) {
     listId, name: prodTitle(p).slice(0, 120), nameKey: key, amount: p.size || '', count: 1,
     unitPrice: S.catalog.get(docId(key))?.lastPrice ?? null, category: CAT.has(p.category) ? p.category : guessCat(key),
     note: substituteNote(p, firstFor), onOffer: false, checked: false, checkedAt: null, createdAt: Date.now(), productId: p.id,
+    ingredient: firstFor || null,
   };
   await write(`items/${newId('i')}`, (ref) => ref.set(item)).catch(() => {});
   touchList(listId);
@@ -1102,14 +1193,15 @@ async function useSubstitute(item, p) {
   const prevName = item.name;
   const patch = {
     name: title, nameKey: nameKey(title), amount: p.size || item.amount || '', unitPrice: S.catalog.get(docId(nameKey(title)))?.lastPrice ?? null,
-    category: CAT.has(p.category) ? p.category : item.category, note: substituteNote(p, prevName), productId: p.id,
+    category: CAT.has(p.category) ? p.category : item.category, note: substituteNote(p, item.ingredient || prevName), productId: p.id,
+    ingredient: item.ingredient || prevName,
   };
   await write(`items/${item.id}`, (ref) => ref.update(patch)).catch(() => {});
   toast(`Cambiado por ${title}`, {
     label: 'Deshacer',
     run: () => write(`items/${item.id}`, (ref) => ref.update({
       name: item.name, nameKey: item.nameKey, amount: item.amount || '', unitPrice: item.unitPrice ?? null,
-      category: item.category, note: item.note || '', productId: null,
+      category: item.category, note: item.note || '', productId: item.productId || null, ingredient: item.ingredient || null,
     })).catch(() => {}),
   });
 }
@@ -1119,7 +1211,7 @@ function renderItemSubs() {
   const el = $('item-subs');
   if (!it) { el.innerHTML = ''; return; }
   const matches = [...S.products.values()].filter((p) => p.id !== it.productId &&
-    (p.substitutes || []).some((x) => x.keep !== false && relates(x.forKey || nameKey(x.for), it.nameKey)));
+    (p.substitutes || []).some((x) => x.keep !== false && [it.nameKey, nameKey(it.ingredient || '')].some((k) => relates(x.forKey || nameKey(x.for), k))));
   el.innerHTML = matches.length ? `<h3>Sustitutos guardados</h3>${matches.map((p) => `<div class="s">
       <span>${esc(prodTitle(p))}${p.verdict?.fit ? `<span class="badge ${esc(p.verdict.fit)}">${esc(p.verdict.fit)}</span>` : ''}<br><span class="mut">${esc(nutLine(p))}</span></span>
       <button class="btn sm" type="button" data-use="${esc(p.id)}">Usar</button></div>`).join('')}` : '';
