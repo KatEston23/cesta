@@ -166,6 +166,7 @@ label.chip{display:inline-flex}
     <div class="homebar">
       <a class="btn pri" href="#plan">🍽️ Compra desde el menú</a>
       <button class="btn" id="new-list" type="button">＋ Lista vacía</button>
+      <button class="btn" id="copy-data" type="button">📋 Copiar mis datos</button>
     </div>
     <div class="cards" id="cards"></div>
   </div>
@@ -342,6 +343,14 @@ label.chip{display:inline-flex}
       <button class="btn" type="button" id="c-no">Cancelar</button>
       <button class="btn dan" type="submit">Sí, borrar</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="d-copy">
+  <form method="dialog">
+    <div class="dh"><h2 tabindex="-1" autofocus>Mis datos</h2><button class="ib" type="button" data-close aria-label="Cerrar">✕</button></div>
+    <p class="mut">No he podido copiar solo. Mantén pulsado el texto → «Seleccionar todo» → Copiar, y pégalo en la web: ⚙︎ → Importar.</p>
+    <textarea id="copy-text" rows="8" readonly style="width:100%;font:12px ui-monospace,monospace"></textarea>
   </form>
 </dialog>
 
@@ -1716,6 +1725,23 @@ $('prods-back').addEventListener('click', (e) => { e.preventDefault(); location.
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ draft: $('add-input').value }));
 hot?.ready?.((d) => { if (d?.draft) $('add-input').value = d.draft; });
+
+// ---------- copiar datos (para pasarlos a la web de Cesta) ----------
+$('copy-data').addEventListener('click', async () => {
+  const docs = {};
+  const maps = { lists: S.lists, items: S.items, catalog: S.catalog, products: S.products, config: S.config };
+  for (const [col, map] of Object.entries(maps)) {
+    for (const [id, d] of map) { const { id: _drop, ...rest } = d; docs[`${col}/${id}`] = rest; }
+  }
+  const text = JSON.stringify({ app: 'cesta', version: 1, exportedAt: new Date().toISOString(), docs });
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(`Copiados ${Object.keys(docs).length} datos. Pégalos en la web: ⚙︎ → Importar.`);
+  } catch {
+    $('copy-text').value = text;
+    $('d-copy').showModal();
+  }
+});
 
 // ---------- arranque ----------
 async function start() {
