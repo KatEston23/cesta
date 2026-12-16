@@ -1,0 +1,33 @@
+{
+  "lists": [
+    {
+      "name": "Dieta – 3 días",
+      "store": "Tesco Douglas",
+      "budget": 50,
+      "items": [
+        { "name": "Chicken Breast Fillets 291g", "amount": "2 paquetes (~550 g)", "count": 2, "unit_price": 4.15, "category": "carne-pescado", "on_offer": true, "note": "Clubcard Any 3 for €10 (con el salmón) hasta 18/12" },
+        { "name": "Good's of Cork Salmon Fillet 160g", "amount": "1", "count": 1, "unit_price": 4.69, "category": "carne-pescado", "on_offer": true, "note": "Entra en el Any 3 for €10" },
+        { "name": "Roast Turkey Slices 120g", "amount": "2 paquetes (~240 g)", "count": 2, "unit_price": 2.29, "category": "fiambres" },
+        { "name": "Huevos", "amount": "12", "count": 1, "category": "lacteos-huevos" },
+        { "name": "Yogur natural 0%", "amount": "1 tarrina", "count": 1, "category": "lacteos-huevos" },
+        { "name": "Queso light en lonchas", "amount": "1 paquete", "count": 1, "category": "lacteos-huevos" },
+        { "name": "Mozzarella light rallada", "amount": "1 bolsa", "count": 1, "category": "lacteos-huevos" },
+        { "name": "Pan integral de molde", "amount": "1 barra", "count": 1, "category": "panaderia" },
+        { "name": "Wholemeal Wraps", "amount": "pack de 8", "count": 1, "category": "panaderia" },
+        { "name": "Ryvita / Wasa integral", "amount": "1 paquete", "count": 1, "category": "panaderia" },
+        { "name": "Patatas", "amount": "~500 g", "count": 1, "category": "fruta-verdura" },
+        { "name": "Tomates", "amount": "5-6", "count": 1, "category": "fruta-verdura" },
+        { "name": "Espinacas baby", "amount": "1 bolsa", "count": 1, "category": "fruta-verdura" },
+        { "name": "Lechuga / rúcula", "amount": "1 bolsa", "count": 1, "category": "fruta-verdura" },
+        { "name": "Mixed Peppers", "amount": "pack de 3", "count": 1, "category": "fruta-verdura" },
+        { "name": "Cebolla", "amount": "1", "count": 1, "category": "fruta-verdura" },
+        { "name": "Brócoli", "amount": "1", "count": 1, "category": "fruta-verdura" },
+        { "name": "Pepino", "amount": "1", "count": 1, "category": "fruta-verdura" },
+        { "name": "Aguacate", "amount": "1", "count": 1, "category": "fruta-verdura", "note": "Casi maduro: es para el día 3" },
+        { "name": "Limones", "amount": "2", "count": 1, "category": "fruta-verdura" },
+        { "name": "Easy Peelers (mandarinas)", "amount": "bolsa pequeña", "count": 1, "category": "fruta-verdura" },
+        { "name": "Sazonador de fajitas", "amount": "1 sobre", "count": 1, "category": "despensa", "note": "Solo si no tienes" }
+      ]
+    }
+  ]
+}

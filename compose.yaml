@@ -1,0 +1,15 @@
+services:
+  cesta:
+    build: .
+    image: cesta:latest
+    container_name: cesta
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file: .env
+    volumes:
+      # Volumen con nombre: Docker le da los permisos del usuario "node" del contenedor.
+      - cesta-data:/data
+
+volumes:
+  cesta-data:

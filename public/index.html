@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Cesta">
+  <title>Cesta</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div id="offline" class="banner" hidden>Sin conexión: los cambios no se guardarán hasta que vuelva la red.</div>
+  <main id="view" aria-live="polite"></main>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <!-- Login -->
+  <dialog id="login-dialog" class="sheet">
+    <form id="login-form" method="dialog">
+      <h2>🧺 Cesta</h2>
+      <label>Contraseña
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p class="error" id="login-error" hidden></p>
+      <button class="btn primary" type="submit">Entrar</button>
+    </form>
+  </dialog>
+
+  <!-- Editar artículo -->
+  <dialog id="item-dialog" class="sheet">
+    <form id="item-form" method="dialog">
+      <div class="sheet-head">
+        <h2>Editar artículo</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Cerrar">✕</button>
+      </div>
+      <label>Nombre <input name="name" required maxlength="120"></label>
+      <div class="row">
+        <label>Cantidad <input name="amount" maxlength="60" placeholder="291 g, 1 bolsa…"></label>
+        <label class="narrow">Uds. a pagar <input name="count" type="number" inputmode="decimal" min="0.01" step="any" value="1"></label>
+      </div>
+      <div class="row">
+        <label>Precio por ud. (€) <input name="unit_price" type="text" inputmode="decimal" placeholder="—"></label>
+        <label class="check"><input name="on_offer" type="checkbox"> Oferta</label>
+      </div>
+      <label>Sección <select name="category"></select></label>
+      <label>Nota <input name="note" maxlength="300" placeholder="Clubcard, marca…"></label>
+      <section id="price-history" class="history"></section>
+      <div class="sheet-actions">
+        <button class="btn danger" type="button" id="item-delete">Eliminar</button>
+        <button class="btn primary" type="submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Precio rápido al marcar -->
+  <dialog id="price-dialog" class="sheet">
+    <form id="price-form" method="dialog">
+      <h2 id="price-title">¿Cuánto ha costado?</h2>
+      <p class="muted" id="price-hint"></p>
+      <div class="row">
+        <label>Precio por ud. (€) <input name="unit_price" type="text" inputmode="decimal" placeholder="0,00"></label>
+        <label class="check"><input name="on_offer" type="checkbox"> Oferta</label>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn" type="button" id="price-skip">Sin precio</button>
+        <button class="btn primary" type="submit">Marcar comprado</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Lista nueva / editar lista -->
+  <dialog id="list-dialog" class="sheet">
+    <form id="list-form" method="dialog">
+      <div class="sheet-head">
+        <h2 id="list-dialog-title">Nueva lista</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Cerrar">✕</button>
+      </div>
+      <label>Nombre <input name="name" required maxlength="80" placeholder="Compra semanal"></label>
+      <label>Tienda <input name="store" maxlength="80" placeholder="Tesco Douglas"></label>
+      <label>Presupuesto (€) <input name="budget" type="text" inputmode="decimal" placeholder="Opcional"></label>
+      <label class="check"><input name="ask_price" type="checkbox" checked> Pedir el precio al marcar como comprado (en este dispositivo)</label>
+      <div class="sheet-actions">
+        <button class="btn danger" type="button" id="list-delete" hidden>Borrar lista</button>
+        <button class="btn primary" type="submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
