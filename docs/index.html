@@ -108,6 +108,10 @@ label.ck input{width:1.25rem;height:1.25rem}
 
 /* ---------- Escáner y productos guardados ---------- */
 .filebtn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;color:var(--brand-ink)}
+.syncbox{border:1px solid var(--line,#dde3e1);border-radius:14px;padding:.7rem .9rem;margin:.3rem 0 .9rem}
+.syncbox h3{margin:.1rem 0 .3rem}.syncbox label{display:block;margin:.5rem 0}.syncbox input{width:100%}
+.syncbox .howto{margin:.5rem 0;font-size:.92em}.syncbox .howto ol{padding-left:1.2rem;margin:.4rem 0}
+#sync-status.err{color:#b3261e}#sync-status.ok{color:#11695e}
 .scanbar{display:flex;gap:.5rem;flex-wrap:wrap}
 .filebtn2{display:inline-flex;align-items:center;justify-content:center;gap:.4rem}
 .cam{position:relative;border-radius:14px;overflow:hidden;background:#000}
@@ -185,6 +189,7 @@ label.chip{display:inline-flex}
     <div class="homebar">
       <a class="btn pri" href="#plan">🍽️ Compra desde el menú</a>
       <button class="btn" id="new-list" type="button">＋ Lista vacía</button>
+      <button class="btn" id="sync-cta" type="button" hidden>☁️ Conectar cuenta</button>
     </div>
     <div class="cards" id="cards"></div>
   </div>
@@ -366,8 +371,30 @@ label.chip{display:inline-flex}
 <dialog id="d-data">
   <form id="f-data" method="dialog">
     <div class="dh"><h2 tabindex="-1" autofocus>Tus datos</h2><button class="ib" type="button" data-close aria-label="Cerrar">✕</button></div>
-    <p class="mut">Las listas, precios, productos y la dieta se guardan <b>solo en este dispositivo</b>, en este navegador.
-      Añade Cesta a la pantalla de inicio (Compartir › Añadir a pantalla de inicio) para que el iPhone no los borre, y descarga una copia de vez en cuando.</p>
+    <section class="syncbox">
+      <h3>☁️ Tu cuenta</h3>
+      <p class="mut" id="sync-status">Sin conectar: los datos están solo en este dispositivo.</p>
+      <div id="sync-login">
+        <p class="mut">Conecta tu repositorio privado de GitHub para guardar todo allí y entrar desde cualquier móvil u ordenador.</p>
+        <label>Repositorio privado<input id="sync-repo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="usuario/cesta-datos"></label>
+        <label>Clave de acceso (token de GitHub)<input id="sync-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>
+        <details class="howto"><summary>Cómo conseguir la clave (una vez)</summary>
+          <ol>
+            <li>En GitHub: tu foto › <b>Settings</b> › <b>Developer settings</b> › <b>Personal access tokens</b> › <b>Fine-grained tokens</b> › <b>Generate new token</b>.</li>
+            <li>Nombre: «Cesta». Caducidad: la que quieras (al caducar, se crea otra y se vuelve a conectar).</li>
+            <li><b>Repository access</b>: <i>Only select repositories</i> › tu repositorio de datos.</li>
+            <li><b>Permissions › Repository permissions › Contents</b>: <i>Read and write</i>. Nada más.</li>
+            <li>Genera, copia la clave y pégala aquí. En cada dispositivo nuevo, pega la misma.</li>
+          </ol>
+        </details>
+        <div class="planbar"><button class="btn pri" type="button" id="sync-connect">Conectar</button></div>
+      </div>
+      <div class="planbar" id="sync-on" hidden>
+        <button class="btn" type="button" id="sync-now">🔄 Sincronizar ahora</button>
+        <button class="btn" type="button" id="sync-off">Desconectar este dispositivo</button>
+      </div>
+    </section>
+    <h3>Copias</h3>
     <div class="planbar">
       <button class="btn pri" type="button" id="data-export">⬇️ Descargar copia</button>
       <label class="btn filebtn2">⬆️ Importar copia<input id="data-file" type="file" accept="application/json,.json" hidden></label>
@@ -1854,6 +1881,12 @@ async function createLocalRuntime() {
   const listeners = new Map();                    // colección → Set(fn)
   const bc = 'BroadcastChannel' in window ? new BroadcastChannel('cesta') : null;
   const clone = (v) => JSON.parse(JSON.stringify(v));
+  // Marcas de tiempo por documento (para sincronizar entre dispositivos): u = última escritura, t = borrado.
+  const META_KEY = 'cesta.meta';
+  const loadMeta = () => { try { const m = JSON.parse(localStorage.getItem(META_KEY) || '{}'); return { u: m.u || {}, t: m.t || {} }; } catch { return { u: {}, t: {} }; } };
+  let meta = loadMeta();
+  const saveMeta = () => { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch { /* sin espacio */ } };
+  const hooks = { onLocal: null, onAsset: null };
   const coll = (path) => path.split('/')[0];
   const snapDoc = (path, data) => ({ id: path.split('/')[1], exists: data !== undefined, data: () => (data === undefined ? undefined : clone(data)) });
 
@@ -1862,8 +1895,13 @@ async function createLocalRuntime() {
       fn({ docChanges: () => [{ type, doc: snapDoc(path, data) }], metadata: { fromCache: false, hasPendingWrites: false } });
     }
   }
-  async function apply(path, data, broadcast = true) {
+  async function apply(path, data, broadcast = true, ts = null) {
     const existed = docs.has(path);
+    const remote = ts != null;
+    const at = remote ? ts : Math.max(Date.now(), (meta.u[path] || meta.t[path] || 0) + 1);
+    if (data === undefined) { delete meta.u[path]; if (existed || remote) meta.t[path] = at; }
+    else { meta.u[path] = at; delete meta.t[path]; }
+    saveMeta();
     if (data === undefined) {
       docs.delete(path);
       await LocalStore.del('docs', path);
@@ -1874,10 +1912,17 @@ async function createLocalRuntime() {
       emit(path, existed ? 'modified' : 'added', data);
     }
     if (broadcast) bc?.postMessage({ path });
+    if (!remote) hooks.onLocal?.(path);
   }
   // Otra pestaña cambió algo: se relee de IndexedDB.
   if (bc) bc.onmessage = async ({ data }) => {
     const fresh = await LocalStore.all('docs');
+    meta = loadMeta();
+    if (data?.asset) {
+      const b = (await LocalStore.all('blobs')).get(data.asset);
+      if (b && !blobs.has(data.asset)) { blobs.set(data.asset, b); urls.set(data.asset, URL.createObjectURL(b)); }
+      return;
+    }
     const path = data?.path;
     if (!path) return;
     const v = fresh.get(path);
@@ -1916,12 +1961,23 @@ async function createLocalRuntime() {
   const assets = {
     async upload(blob) {
       const id = `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-      await LocalStore.put('blobs', id, blob);
-      urls.set(id, URL.createObjectURL(blob));
+      await assets.put(id, blob);
+      hooks.onAsset?.(id);
       return { id, url: urls.get(id) };
     },
-    async delete(id) { await LocalStore.del('blobs', id); URL.revokeObjectURL(urls.get(id) || ''); urls.delete(id); },
+    /** Guarda una foto con id conocido (la que llega de otro dispositivo). */
+    async put(id, blob) {
+      await LocalStore.put('blobs', id, blob);
+      blobs.set(id, blob);
+      URL.revokeObjectURL(urls.get(id) || '');
+      urls.set(id, URL.createObjectURL(blob));
+      bc?.postMessage({ asset: id });
+    },
+    async delete(id) { await LocalStore.del('blobs', id); blobs.delete(id); URL.revokeObjectURL(urls.get(id) || ''); urls.delete(id); },
     url: (id) => urls.get(id) || '',
+    has: (id) => blobs.has(id),
+    get: (id) => blobs.get(id),
+    ids: () => [...blobs.keys()],
   };
   /** Copia de seguridad: todos los documentos (sin fotos). */
   const exportAll = () => ({ app: 'cesta', version: 1, exportedAt: new Date().toISOString(),
@@ -1939,8 +1995,244 @@ async function createLocalRuntime() {
     return n;
   }
   navigator.storage?.persist?.().catch(() => {});
-  return { db, assets, exportAll, importAll };
+  /** Lo que necesita la sincronización: estado con marcas de tiempo y aplicar cambios que llegan de fuera. */
+  const syncApi = {
+    hooks,
+    snapshot() {
+      const out = { docs: {}, tombs: { ...meta.t } };
+      for (const [p, d] of docs) out.docs[p] = { u: meta.u[p] || 1, d: clone(d) };
+      return out;
+    },
+    applyRemote: (path, data, ts) => apply(path, data === undefined ? undefined : clone(data), true, ts),
+    forgetTombs(before) { for (const [p, t] of Object.entries(meta.t)) if (t < before) delete meta.t[p]; saveMeta(); },
+  };
+  return { db, assets, exportAll, importAll, sync: syncApi };
 }
+// ---------- cuenta: sincronizar con un repositorio privado de GitHub ----------
+// Todo (listas, precios, productos, dieta) va en «cesta.json» y las fotos en «fotos/<id>».
+// Cada dispositivo guarda primero en local y sube los cambios unos segundos después; al abrir
+// la app o volver a ella baja lo de los demás. Si dos dispositivos tocan lo mismo, gana lo último.
+function createSync(rt, { onStatus = () => {}, onPhotos = () => {} } = {}) {
+  const CFG_KEY = 'cesta.sync';
+  const FILE = 'cesta.json';
+  const TOMB_DAYS = 60;
+  const API = 'https://api.github.com';
+  let cfg = (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); } catch { return null; } })();
+  let running = null, again = false, timer = null;
+  const state = { status: cfg ? 'idle' : 'off', message: '', last: cfg?.last || 0 };
+
+  const setStatus = (status, message = '') => { Object.assign(state, { status, message }); onStatus({ ...state, repo: cfg?.repo || '' }); };
+  const saveCfg = () => { if (cfg) localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); else localStorage.removeItem(CFG_KEY); };
+
+  // --- base64 con UTF-8 ---
+  const bytesToB64 = (bytes) => {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  };
+  const b64ToText = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
+
+  class SyncError extends Error {
+    constructor(kind, status) { super(kind); this.kind = kind; this.status = status; }
+  }
+  async function gh(path, { method = 'GET', body, raw = false, auth = cfg } = {}) {
+    let res;
+    try {
+      res = await fetch(`${API}${path}`, {
+        method,
+        cache: 'no-store',
+        headers: {
+          Authorization: `Bearer ${auth.token}`,
+          Accept: raw ? 'application/vnd.github.raw' : 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch { throw new SyncError('offline'); }
+    if (res.status === 401) throw new SyncError('auth', 401);
+    if (res.status === 404) throw new SyncError('notfound', 404);
+    if (res.status === 409 || res.status === 422) throw new SyncError('conflict', res.status);
+    if (res.status === 403 || res.status === 429) throw new SyncError(res.headers.get('x-ratelimit-remaining') === '0' ? 'ratelimit' : 'forbidden', res.status);
+    if (!res.ok) throw new SyncError('server', res.status);
+    return raw ? res : res.json();
+  }
+  const contents = (p) => `/repos/${cfg.repo}/contents/${p.split('/').map(encodeURIComponent).join('/')}`;
+
+  async function readRemote() {
+    let meta;
+    try { meta = await gh(contents(FILE)); } catch (e) { if (e.kind === 'notfound') return { sha: null, data: null }; throw e; }
+    const text = meta.content ? b64ToText(meta.content) : await (await gh(contents(FILE), { raw: true })).text();
+    let data = null;
+    try { data = JSON.parse(text); } catch { /* fichero estropeado: se reescribe */ }
+    return { sha: meta.sha, data: data?.app === 'cesta' ? data : null };
+  }
+
+  /** Une lo de aquí con lo de GitHub. Devuelve lo que hay que subir (o null si ya coincide). */
+  async function merge(remote) {
+    const local = rt.sync.snapshot();
+    const R = { docs: remote?.docs || {}, tombs: remote?.tombs || {}, photos: remote?.photos || [] };
+    const out = { app: 'cesta', version: 2, docs: {}, tombs: {}, photos: [] };
+    const cutoff = Date.now() - TOMB_DAYS * 864e5;
+    let dirty = !remote;
+    const paths = new Set([...Object.keys(local.docs), ...Object.keys(local.tombs), ...Object.keys(R.docs), ...Object.keys(R.tombs)]);
+    for (const p of paths) {
+      if (!/^[a-z]+\/[A-Za-z0-9_.~:@+-]+$/.test(p)) continue;
+      const L = local.docs[p] ? { u: local.docs[p].u, d: local.docs[p].d } : local.tombs[p] ? { u: local.tombs[p] } : null;
+      const Rm = R.docs[p] && typeof R.docs[p].d === 'object' ? { u: Number(R.docs[p].u) || 1, d: R.docs[p].d } : R.tombs[p] ? { u: Number(R.tombs[p]) } : null;
+      const win = !Rm || (L && L.u > Rm.u) ? L : Rm;
+      if (win === Rm && (!L || L.u !== Rm.u || !!L.d !== !!Rm.d)) await rt.sync.applyRemote(p, Rm.d, Rm.u);
+      if (win === L && (!Rm || L.u !== Rm.u || !!L.d !== !!Rm.d)) dirty = true;
+      if (win.d) out.docs[p] = { u: win.u, d: win.d };
+      else if (win.u >= cutoff) out.tombs[p] = win.u;
+      else if (Rm && !Rm.d) dirty = true; // borrado antiguo: se limpia del fichero
+    }
+    rt.sync.forgetTombs(cutoff);
+
+    // Fotos: bajar las que faltan aquí, subir las que faltan allí.
+    const remotePhotos = new Set(R.photos.filter((id) => /^[A-Za-z0-9_-]+$/.test(id)));
+    let got = 0;
+    for (const id of remotePhotos) {
+      if (rt.assets.has(id)) continue;
+      try {
+        const blob = await (await gh(contents(`fotos/${id}`), { raw: true })).blob();
+        await rt.assets.put(id, blob);
+        got++;
+      } catch (e) { if (e.kind !== 'notfound') throw e; remotePhotos.delete(id); dirty = true; }
+    }
+    if (got) onPhotos();
+    for (const id of rt.assets.ids()) {
+      if (remotePhotos.has(id) || !/^[A-Za-z0-9_-]+$/.test(id)) continue;
+      const blob = rt.assets.get(id);
+      const content = bytesToB64(new Uint8Array(await blob.arrayBuffer()));
+      try {
+        await gh(contents(`fotos/${id}`), { method: 'PUT', body: { message: 'Cesta: foto', content } });
+      } catch (e) { if (e.kind !== 'conflict') throw e; } // ya estaba subida
+      remotePhotos.add(id);
+      dirty = true;
+    }
+    out.photos = [...remotePhotos];
+    return dirty ? out : null;
+  }
+
+  async function cycle() {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const { sha, data } = await readRemote();
+      const next = await merge(data);
+      if (!next) return;
+      next.savedAt = new Date().toISOString();
+      const content = bytesToB64(new TextEncoder().encode(JSON.stringify(next)));
+      try {
+        await gh(contents(FILE), { method: 'PUT', body: { message: 'Cesta: cambios', content, ...(sha ? { sha } : {}) } });
+        return;
+      } catch (e) {
+        if (e.kind !== 'conflict') throw e; // otro dispositivo escribió a la vez: se vuelve a unir
+      }
+    }
+    throw new SyncError('conflict');
+  }
+
+  const MESSAGES = {
+    offline: 'Sin conexión. Tus cambios están guardados aquí y se subirán al volver la red.',
+    auth: 'La clave no vale o ha caducado. Crea una nueva y vuelve a conectar.',
+    notfound: 'No encuentro el repositorio, o la clave no tiene acceso a él.',
+    forbidden: 'La clave no tiene permiso para escribir en el repositorio (Contents: Read and write).',
+    ratelimit: 'GitHub pide esperar un poco. Se reintentará solo.',
+    conflict: 'Otro dispositivo estaba guardando a la vez. Se reintentará solo.',
+    server: 'GitHub no responde bien ahora mismo. Se reintentará solo.',
+  };
+
+  async function syncNow() {
+    if (!cfg) return;
+    if (running) { again = true; return running; }
+    setStatus('syncing');
+    running = (async () => {
+      try {
+        do { again = false; await cycle(); } while (again);
+        cfg.last = Date.now(); saveCfg();
+        state.last = cfg.last;
+        setStatus('ok');
+      } catch (e) {
+        setStatus('error', MESSAGES[e.kind] || 'No se pudo sincronizar.');
+        if (e.kind !== 'auth' && e.kind !== 'notfound' && e.kind !== 'forbidden') schedule(60000);
+      } finally { running = null; }
+    })();
+    return running;
+  }
+  function schedule(ms = 2500) {
+    if (!cfg) return;
+    clearTimeout(timer);
+    timer = setTimeout(syncNow, ms);
+  }
+
+  /** Comprueba el repositorio y la clave antes de guardarlos en este dispositivo. */
+  async function connect(repoRaw, tokenRaw) {
+    const repo = String(repoRaw || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$|\/+$/g, '');
+    const token = String(tokenRaw || '').trim();
+    if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error('Escribe el repositorio como usuario/nombre.');
+    if (!token) throw new Error('Falta la clave.');
+    let info;
+    try { info = await gh(`/repos/${repo}`, { auth: { token } }); } catch (e) { throw new Error(MESSAGES[e.kind] || 'No se pudo comprobar.'); }
+    if (!info.private) throw new Error('Ese repositorio es público: tus datos quedarían a la vista de todos. Hazlo privado o usa otro.');
+    if (info.permissions && info.permissions.push === false) throw new Error(MESSAGES.forbidden);
+    cfg = { repo: info.full_name || repo, token, last: 0 };
+    saveCfg();
+    await syncNow();
+    if (state.status === 'error') { const m = state.message; disconnect(); throw new Error(m); }
+  }
+  function disconnect() {
+    clearTimeout(timer);
+    cfg = null; saveCfg();
+    setStatus('off');
+  }
+
+  rt.sync.hooks.onLocal = () => schedule();
+  rt.sync.hooks.onAsset = () => schedule();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') schedule(300); });
+  window.addEventListener('online', () => schedule(300));
+  setInterval(() => { if (document.visibilityState === 'visible') schedule(0); }, 120000);
+  if (cfg) schedule(0);
+  setTimeout(() => onStatus({ ...state, repo: cfg?.repo || '' }), 0);
+
+  return { connect, disconnect, syncNow, get connected() { return !!cfg; }, get state() { return { ...state, repo: cfg?.repo || '' }; } };
+}
+
+// ---------- cuenta: pantalla ----------
+function renderSync(st) {
+  const on = st.status !== 'off';
+  $('sync-login').hidden = on;
+  $('sync-on').hidden = !on;
+  $('sync-cta').hidden = on;
+  const el = $('sync-status');
+  el.className = 'mut' + (st.status === 'error' ? ' err' : st.status === 'ok' ? ' ok' : '');
+  const when = st.last ? new Date(st.last).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  el.textContent = !on ? 'Sin conectar: los datos están solo en este dispositivo.'
+    : st.status === 'syncing' ? `Sincronizando con ${st.repo}…`
+    : st.status === 'error' ? st.message
+    : `Conectado a ${st.repo}.` + (when ? ` Última sincronización: ${when}.` : '');
+  $('data-open').textContent = st.status === 'error' ? '⚠️' : '⚙︎';
+}
+$('sync-repo').value = /\.github\.io$/.test(location.hostname) ? `${location.hostname.split('.')[0]}/cesta-datos` : '';
+$('sync-cta').addEventListener('click', () => $('data-open').click());
+$('sync-connect').addEventListener('click', async () => {
+  const b = $('sync-connect');
+  if (!window.cestaSync) return;
+  b.disabled = true; b.textContent = 'Comprobando…';
+  try {
+    await window.cestaSync.connect($('sync-repo').value, $('sync-token').value);
+    $('sync-token').value = '';
+    toast('Cuenta conectada: tus datos ya se guardan en GitHub');
+    render();
+  } catch (e) {
+    $('sync-status').className = 'mut err';
+    $('sync-status').textContent = e.message;
+  } finally { b.disabled = false; b.textContent = 'Conectar'; }
+});
+$('sync-now').addEventListener('click', () => window.cestaSync?.syncNow());
+$('sync-off').addEventListener('click', () => {
+  window.cestaSync?.disconnect();
+  toast('Desconectado. Los datos siguen en este dispositivo y en GitHub.');
+});
 
 // ---------- tus datos: copia e importación ----------
 $('data-open').addEventListener('click', () => { $('data-paste').value = ''; $('d-data').showModal(); });
@@ -1978,6 +2270,7 @@ async function start() {
   render();
   let db = null;
   try { window.cestaRuntime = await createLocalRuntime(); db = window.cestaRuntime.db; } catch { /* sin IndexedDB */ }
+  if (window.cestaRuntime) window.cestaSync = createSync(window.cestaRuntime, { onStatus: renderSync, onPhotos: () => render() });
   if (!db) {
     $('loading').textContent = 'Este navegador no deja guardar datos (¿modo privado?). Ábrelo en una pestaña normal.';
     return;

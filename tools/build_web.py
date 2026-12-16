@@ -18,6 +18,7 @@ OUT = ROOT / "docs"
 s = SRC.read_text(encoding="utf-8")
 runtime = (ROOT / "web" / "runtime.js").read_text(encoding="utf-8")
 scan = (ROOT / "web" / "scan.js").read_text(encoding="utf-8")
+sync = (ROOT / "web" / "sync.js").read_text(encoding="utf-8")
 
 
 def rep(old, new, count=1):
@@ -108,8 +109,30 @@ cut('<dialog id="d-scan">', '</dialog>', '''<dialog id="d-scan">
 <dialog id="d-data">
   <form id="f-data" method="dialog">
     <div class="dh"><h2 tabindex="-1" autofocus>Tus datos</h2><button class="ib" type="button" data-close aria-label="Cerrar">✕</button></div>
-    <p class="mut">Las listas, precios, productos y la dieta se guardan <b>solo en este dispositivo</b>, en este navegador.
-      Añade Cesta a la pantalla de inicio (Compartir › Añadir a pantalla de inicio) para que el iPhone no los borre, y descarga una copia de vez en cuando.</p>
+    <section class="syncbox">
+      <h3>☁️ Tu cuenta</h3>
+      <p class="mut" id="sync-status">Sin conectar: los datos están solo en este dispositivo.</p>
+      <div id="sync-login">
+        <p class="mut">Conecta tu repositorio privado de GitHub para guardar todo allí y entrar desde cualquier móvil u ordenador.</p>
+        <label>Repositorio privado<input id="sync-repo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="usuario/cesta-datos"></label>
+        <label>Clave de acceso (token de GitHub)<input id="sync-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>
+        <details class="howto"><summary>Cómo conseguir la clave (una vez)</summary>
+          <ol>
+            <li>En GitHub: tu foto › <b>Settings</b> › <b>Developer settings</b> › <b>Personal access tokens</b> › <b>Fine-grained tokens</b> › <b>Generate new token</b>.</li>
+            <li>Nombre: «Cesta». Caducidad: la que quieras (al caducar, se crea otra y se vuelve a conectar).</li>
+            <li><b>Repository access</b>: <i>Only select repositories</i> › tu repositorio de datos.</li>
+            <li><b>Permissions › Repository permissions › Contents</b>: <i>Read and write</i>. Nada más.</li>
+            <li>Genera, copia la clave y pégala aquí. En cada dispositivo nuevo, pega la misma.</li>
+          </ol>
+        </details>
+        <div class="planbar"><button class="btn pri" type="button" id="sync-connect">Conectar</button></div>
+      </div>
+      <div class="planbar" id="sync-on" hidden>
+        <button class="btn" type="button" id="sync-now">🔄 Sincronizar ahora</button>
+        <button class="btn" type="button" id="sync-off">Desconectar este dispositivo</button>
+      </div>
+    </section>
+    <h3>Copias</h3>
     <div class="planbar">
       <button class="btn pri" type="button" id="data-export">⬇️ Descargar copia</button>
       <label class="btn filebtn2">⬆️ Importar copia<input id="data-file" type="file" accept="application/json,.json" hidden></label>
@@ -118,7 +141,11 @@ cut('<dialog id="d-scan">', '</dialog>', '''<dialog id="d-scan">
     <div class="acts"><button class="btn pri" type="submit">Importar lo pegado</button></div>
   </form>
 </dialog>''')
-s = s.replace(".thumbs{", """.scanbar{display:flex;gap:.5rem;flex-wrap:wrap}
+s = s.replace(".thumbs{", """.syncbox{border:1px solid var(--line,#dde3e1);border-radius:14px;padding:.7rem .9rem;margin:.3rem 0 .9rem}
+.syncbox h3{margin:.1rem 0 .3rem}.syncbox label{display:block;margin:.5rem 0}.syncbox input{width:100%}
+.syncbox .howto{margin:.5rem 0;font-size:.92em}.syncbox .howto ol{padding-left:1.2rem;margin:.4rem 0}
+#sync-status.err{color:#b3261e}#sync-status.ok{color:#11695e}
+.scanbar{display:flex;gap:.5rem;flex-wrap:wrap}
 .filebtn2{display:inline-flex;align-items:center;justify-content:center;gap:.4rem}
 .cam{position:relative;border-radius:14px;overflow:hidden;background:#000}
 .cam video{display:block;width:100%;max-height:38vh;object-fit:cover}
@@ -144,7 +171,8 @@ rep('<button class="btn" type="button" id="i-scan">📷 Escanear un sustituto de
     '<button class="btn" type="button" id="i-scan">📷 Ponerle cara: escanea el producto que compras</button>')
 
 # --- «Copiar mis datos» sólo tiene sentido en el artifact (para traerlos aquí) ---
-rep('      <button class="btn" id="copy-data" type="button">📋 Copiar mis datos</button>\n', "")
+rep('      <button class="btn" id="copy-data" type="button">📋 Copiar mis datos</button>\n',
+    '      <button class="btn" id="sync-cta" type="button" hidden>☁️ Conectar cuenta</button>\n')
 s = re.sub(r'\n<dialog id="d-copy">.*?</dialog>\n', "\n", s, count=1, flags=re.S)
 s = re.sub(r"// ---------- copiar datos \(para pasarlos a la web de Cesta\) ----------\n.*?\n\}\);\n\n", "", s, count=1, flags=re.S)
 for gone in ("copy-data", "d-copy", "copy-text"):
@@ -159,10 +187,48 @@ hot?.ready?.((d) => { if (d?.draft) $('add-input').value = d.draft; });
 $('add-input').addEventListener('input', () => store.set('cesta.draft', $('add-input').value));
 ''')
 rep("  const db = await window.claude?.use?.('db');",
-    "  let db = null;\n  try { window.cestaRuntime = await createLocalRuntime(); db = window.cestaRuntime.db; } catch { /* sin IndexedDB */ }")
+    "  let db = null;\n  try { window.cestaRuntime = await createLocalRuntime(); db = window.cestaRuntime.db; } catch { /* sin IndexedDB */ }\n"
+    "  if (window.cestaRuntime) window.cestaSync = createSync(window.cestaRuntime, { onStatus: renderSync, onPhotos: () => render() });")
 rep("'No se puede acceder a los datos. Abre la página con tu sesión de Claude iniciada.'",
     "'Este navegador no deja guardar datos (¿modo privado?). Ábrelo en una pestaña normal.'")
-rep("// ---------- arranque ----------", runtime + '''
+rep("// ---------- arranque ----------", runtime + sync + '''
+// ---------- cuenta: pantalla ----------
+function renderSync(st) {
+  const on = st.status !== 'off';
+  $('sync-login').hidden = on;
+  $('sync-on').hidden = !on;
+  $('sync-cta').hidden = on;
+  const el = $('sync-status');
+  el.className = 'mut' + (st.status === 'error' ? ' err' : st.status === 'ok' ? ' ok' : '');
+  const when = st.last ? new Date(st.last).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  el.textContent = !on ? 'Sin conectar: los datos están solo en este dispositivo.'
+    : st.status === 'syncing' ? `Sincronizando con ${st.repo}…`
+    : st.status === 'error' ? st.message
+    : `Conectado a ${st.repo}.` + (when ? ` Última sincronización: ${when}.` : '');
+  $('data-open').textContent = st.status === 'error' ? '⚠️' : '⚙︎';
+}
+$('sync-repo').value = /\\.github\\.io$/.test(location.hostname) ? `${location.hostname.split('.')[0]}/cesta-datos` : '';
+$('sync-cta').addEventListener('click', () => $('data-open').click());
+$('sync-connect').addEventListener('click', async () => {
+  const b = $('sync-connect');
+  if (!window.cestaSync) return;
+  b.disabled = true; b.textContent = 'Comprobando…';
+  try {
+    await window.cestaSync.connect($('sync-repo').value, $('sync-token').value);
+    $('sync-token').value = '';
+    toast('Cuenta conectada: tus datos ya se guardan en GitHub');
+    render();
+  } catch (e) {
+    $('sync-status').className = 'mut err';
+    $('sync-status').textContent = e.message;
+  } finally { b.disabled = false; b.textContent = 'Conectar'; }
+});
+$('sync-now').addEventListener('click', () => window.cestaSync?.syncNow());
+$('sync-off').addEventListener('click', () => {
+  window.cestaSync?.disconnect();
+  toast('Desconectado. Los datos siguen en este dispositivo y en GitHub.');
+});
+
 // ---------- tus datos: copia e importación ----------
 $('data-open').addEventListener('click', () => { $('data-paste').value = ''; $('d-data').showModal(); });
 $('data-export').addEventListener('click', () => {

@@ -47,6 +47,12 @@ async function createLocalRuntime() {
   const listeners = new Map();                    // colección → Set(fn)
   const bc = 'BroadcastChannel' in window ? new BroadcastChannel('cesta') : null;
   const clone = (v) => JSON.parse(JSON.stringify(v));
+  // Marcas de tiempo por documento (para sincronizar entre dispositivos): u = última escritura, t = borrado.
+  const META_KEY = 'cesta.meta';
+  const loadMeta = () => { try { const m = JSON.parse(localStorage.getItem(META_KEY) || '{}'); return { u: m.u || {}, t: m.t || {} }; } catch { return { u: {}, t: {} }; } };
+  let meta = loadMeta();
+  const saveMeta = () => { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch { /* sin espacio */ } };
+  const hooks = { onLocal: null, onAsset: null };
   const coll = (path) => path.split('/')[0];
   const snapDoc = (path, data) => ({ id: path.split('/')[1], exists: data !== undefined, data: () => (data === undefined ? undefined : clone(data)) });
 
@@ -55,8 +61,13 @@ async function createLocalRuntime() {
       fn({ docChanges: () => [{ type, doc: snapDoc(path, data) }], metadata: { fromCache: false, hasPendingWrites: false } });
     }
   }
-  async function apply(path, data, broadcast = true) {
+  async function apply(path, data, broadcast = true, ts = null) {
     const existed = docs.has(path);
+    const remote = ts != null;
+    const at = remote ? ts : Math.max(Date.now(), (meta.u[path] || meta.t[path] || 0) + 1);
+    if (data === undefined) { delete meta.u[path]; if (existed || remote) meta.t[path] = at; }
+    else { meta.u[path] = at; delete meta.t[path]; }
+    saveMeta();
     if (data === undefined) {
       docs.delete(path);
       await LocalStore.del('docs', path);
@@ -67,10 +78,17 @@ async function createLocalRuntime() {
       emit(path, existed ? 'modified' : 'added', data);
     }
     if (broadcast) bc?.postMessage({ path });
+    if (!remote) hooks.onLocal?.(path);
   }
   // Otra pestaña cambió algo: se relee de IndexedDB.
   if (bc) bc.onmessage = async ({ data }) => {
     const fresh = await LocalStore.all('docs');
+    meta = loadMeta();
+    if (data?.asset) {
+      const b = (await LocalStore.all('blobs')).get(data.asset);
+      if (b && !blobs.has(data.asset)) { blobs.set(data.asset, b); urls.set(data.asset, URL.createObjectURL(b)); }
+      return;
+    }
     const path = data?.path;
     if (!path) return;
     const v = fresh.get(path);
@@ -109,12 +127,23 @@ async function createLocalRuntime() {
   const assets = {
     async upload(blob) {
       const id = `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-      await LocalStore.put('blobs', id, blob);
-      urls.set(id, URL.createObjectURL(blob));
+      await assets.put(id, blob);
+      hooks.onAsset?.(id);
       return { id, url: urls.get(id) };
     },
-    async delete(id) { await LocalStore.del('blobs', id); URL.revokeObjectURL(urls.get(id) || ''); urls.delete(id); },
+    /** Guarda una foto con id conocido (la que llega de otro dispositivo). */
+    async put(id, blob) {
+      await LocalStore.put('blobs', id, blob);
+      blobs.set(id, blob);
+      URL.revokeObjectURL(urls.get(id) || '');
+      urls.set(id, URL.createObjectURL(blob));
+      bc?.postMessage({ asset: id });
+    },
+    async delete(id) { await LocalStore.del('blobs', id); blobs.delete(id); URL.revokeObjectURL(urls.get(id) || ''); urls.delete(id); },
     url: (id) => urls.get(id) || '',
+    has: (id) => blobs.has(id),
+    get: (id) => blobs.get(id),
+    ids: () => [...blobs.keys()],
   };
   /** Copia de seguridad: todos los documentos (sin fotos). */
   const exportAll = () => ({ app: 'cesta', version: 1, exportedAt: new Date().toISOString(),
@@ -132,5 +161,16 @@ async function createLocalRuntime() {
     return n;
   }
   navigator.storage?.persist?.().catch(() => {});
-  return { db, assets, exportAll, importAll };
+  /** Lo que necesita la sincronización: estado con marcas de tiempo y aplicar cambios que llegan de fuera. */
+  const syncApi = {
+    hooks,
+    snapshot() {
+      const out = { docs: {}, tombs: { ...meta.t } };
+      for (const [p, d] of docs) out.docs[p] = { u: meta.u[p] || 1, d: clone(d) };
+      return out;
+    },
+    applyRemote: (path, data, ts) => apply(path, data === undefined ? undefined : clone(data), true, ts),
+    forgetTombs(before) { for (const [p, t] of Object.entries(meta.t)) if (t < before) delete meta.t[p]; saveMeta(); },
+  };
+  return { db, assets, exportAll, importAll, sync: syncApi };
 }
