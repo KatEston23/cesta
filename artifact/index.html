@@ -132,7 +132,11 @@ label.chip{display:inline-flex}
 .menu .day b{display:block;margin-bottom:.2rem}
 .menu dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.15rem .6rem;margin:0}
 .menu dt{color:var(--muted)}.menu dd{margin:0}
-.gen{background:var(--surface);border:1px dashed var(--accent,var(--line));border-radius:14px;padding:.8rem 1rem;margin:.6rem 0;font-size:.9rem}.mb{margin-bottom:.4rem!important}
+.planbar{display:flex;gap:.5rem;flex-wrap:wrap;margin:.6rem 0}
+.menu.plan{padding:.2rem .9rem}.menu.plan .day:first-child{border-top:0}
+.menu .day.today{background:color-mix(in srgb,var(--brand) 10%,transparent);margin:0 -.9rem;padding:.5rem .9rem}
+.menu .day .badge{text-decoration:none;font-weight:600}
+.gen{background:var(--surface);border:1px dashed var(--brand);border-radius:14px;padding:.8rem 1rem;margin:.6rem 0;font-size:.9rem}.mb{margin-bottom:.4rem!important}
 .subs:empty{display:none}
 .subs h3{font-size:.85rem;color:var(--muted);margin:0 0 .4rem}
 .subs .s{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.45rem 0;border-top:1px solid var(--line);font-size:.9rem}
@@ -145,7 +149,7 @@ label.chip{display:inline-flex}
 <section id="v-lists" hidden>
   <header class="top">
     <h1>🧺 Cesta</h1>
-    <button class="ib" type="button" id="diet-open" aria-label="Menú de la dieta" title="Menú de la dieta">🍽️</button>
+    <a class="ib" href="#plan" aria-label="Plan de comidas" title="Plan de comidas">🍽️</a>
     <a class="ib" href="#productos" aria-label="Mis productos" title="Mis productos">🏷️</a>
     <claude-people></claude-people>
     <claude-share></claude-share>
@@ -172,6 +176,23 @@ label.chip{display:inline-flex}
   </div>
   <div class="content"><div id="gen" class="gen" role="status" hidden></div><div id="l-menu"></div><div id="tiles"></div></div>
   <footer class="tot" id="totals"></footer>
+</section>
+
+<!-- Vista: plan del mes -->
+<section id="v-plan" hidden>
+  <header class="top">
+    <a class="ib" href="#" aria-label="Volver">←</a>
+    <h1>Plan de comidas<span class="sub" id="plan-sub"></span></h1>
+    <button class="ib" type="button" id="diet-open" aria-label="Texto de la dieta" title="Texto de la dieta">📄</button>
+  </header>
+  <div class="content">
+    <div id="plan-gen" class="gen" role="status" hidden></div>
+    <div class="planbar">
+      <button class="btn pri" type="button" id="plan-shop">🛒 Hacer la compra</button>
+      <button class="btn" type="button" id="plan-new">✨ Crear plan del mes</button>
+    </div>
+    <div class="menu plan" id="plan-days"></div>
+  </div>
 </section>
 
 <!-- Vista: productos escaneados -->
@@ -235,7 +256,9 @@ label.chip{display:inline-flex}
     <div id="ls-tpl" class="stk">
       <label>Partir de <select id="ls-from"></select></label>
       <div id="ls-gen" class="stk" hidden>
-        <label>Días <input id="ls-days" type="number" inputmode="numeric" min="1" max="7" value="3"></label>
+        <label id="ls-start-wrap">Desde el <select id="ls-start"></select></label>
+        <label>Días de compra (1–7) <input id="ls-days" type="number" inputmode="numeric" min="1" max="7" value="3"></label>
+        <p class="mut">La fruta, la verdura y el pescado se compran solo para esos días. Lo que aguanta o se congela puede cubrir la semana, y la siguiente compra ya lo tendrá en cuenta.</p>
         <label>Preferencias para esta compra (opcional) <input id="ls-prefs" maxlength="300" placeholder="Sin salmón; comida 2 días fuera; ya tengo arroz"></label>
       </div>
       <label class="ck"><input id="ls-prods" type="checkbox" checked> Cambiar cada artículo por mi producto escaneado, si tengo uno</label>
@@ -254,6 +277,20 @@ label.chip{display:inline-flex}
     <p class="mut">Claude usa este texto para generar las listas. Si te cambian la dieta, pega aquí la nueva.</p>
     <label>Menú <textarea id="diet-text" maxlength="60000"></textarea></label>
     <div class="acts"><button class="btn pri" type="submit">Guardar</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-plan">
+  <form id="f-plan" method="dialog">
+    <div class="dh"><h2 tabindex="-1" autofocus>Plan del mes</h2><button class="ib" type="button" data-close aria-label="Cerrar">✕</button></div>
+    <p class="mut">Claude reparte las opciones de tu dieta en un plan de comidas. Después haces la compra por tramos de 1 a 7 días.</p>
+    <div class="row">
+      <label>Empieza el <input id="pl-start" type="date"></label>
+      <label class="nw">Días <input id="pl-days" type="number" inputmode="numeric" min="7" max="31" value="30"></label>
+    </div>
+    <label>Preferencias (opcional) <input id="pl-prefs" maxlength="300" placeholder="Salmón 1 vez por semana; los domingos hamburguesa"></label>
+    <p class="mut" id="pl-warn" hidden>Sustituye al plan actual. Las listas ya hechas se quedan como están.</p>
+    <div class="acts"><button class="btn pri" type="submit">Generar plan</button></div>
   </form>
 </dialog>
 
@@ -399,7 +436,7 @@ function banner(msg) {
 // ---------- estado ----------
 const S = {
   db: null,
-  lists: new Map(), items: new Map(), catalog: new Map(), products: new Map(), lastList: null,
+  lists: new Map(), items: new Map(), catalog: new Map(), products: new Map(), config: new Map(), lastList: null,
   ready: { lists: false, items: false, catalog: false },
   route: null, editing: null, pricing: null, editingList: null,
   readOnly: false,
@@ -427,7 +464,7 @@ function write(path, fn) {
 // ---------- router (#l-xxxx abre una lista) ----------
 function route() {
   const h = location.hash.slice(1);
-  S.route = h === 'productos' ? { prods: true } : (h ? { list: h } : null);
+  S.route = h === 'productos' ? { prods: true } : h === 'plan' ? { plan: true } : (h ? { list: h } : null);
   render();
 }
 
@@ -435,14 +472,17 @@ function route() {
 function render() {
   const allReady = S.ready.lists && S.ready.items;
   $('loading').hidden = allReady || !!S.lists.size;
-  if (!allReady && !S.lists.size) { $('v-lists').hidden = $('v-list').hidden = $('v-prods').hidden = true; return; }
+  if (!allReady && !S.lists.size) { $('v-lists').hidden = $('v-list').hidden = $('v-prods').hidden = $('v-plan').hidden = true; return; }
 
   const prods = !!S.route?.prods;
-  const list = !prods && S.route && S.lists.get(S.route.list);
-  $('v-lists').hidden = !!list || prods;
+  const planV = !!S.route?.plan;
+  const list = !prods && !planV && S.route && S.lists.get(S.route.list);
+  $('v-lists').hidden = !!list || prods || planV;
   $('v-list').hidden = !list;
   $('v-prods').hidden = !prods;
+  $('v-plan').hidden = !planV;
   if (prods) renderProducts();
+  else if (planV) renderPlan();
   else if (list) { S.lastList = S.route.list; renderList(S.route.list, list); } else renderLists();
 }
 
@@ -748,12 +788,14 @@ function openList(list) {
   $('ls-tpl').hidden = !!list;
   if (!list) {
     const ls = [...S.lists.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-    $('ls-from').innerHTML = '<option value="__diet">🍽️ Generar con Claude desde el menú de la dieta</option><option value="">Lista vacía</option>' +
+    $('ls-from').innerHTML = '<option value="__diet">🍽️ Del plan de comidas (Claude)</option><option value="">Lista vacía</option>' +
       ls.map((l) => `<option value="${esc(l.id)}">${esc(l.name)} (${itemsOf(l.id).length})</option>`).join('');
     $('ls-from').value = '__diet';
     $('ls-prods').checked = true;
     $('ls-gen').hidden = false;
-    if (!$('ls-name').value) $('ls-name').value = `Dieta – ${$('ls-days').value} días`;
+    $('ls-name').value = '';
+    $('ls-start').value = '';
+    fillGenFields();
     if (!$('ls-store').value) $('ls-store').value = 'Tesco Douglas';
   }
   $('d-list').showModal();
@@ -775,7 +817,7 @@ $('f-list').addEventListener('submit', async (e) => {
     const useProds = $('ls-prods').checked;
     try { await write(`lists/${id}`, (ref) => ref.set({ ...data, createdAt: Date.now() })); } catch { return; }
     location.hash = id;
-    if (from === '__diet') generateFromDiet(id, { days: clampDays($('ls-days').value), prefs: $('ls-prefs').value.trim().slice(0, 300), useProds });
+    if (from === '__diet') generateFromDiet(id, { start: Number($('ls-start').value) || 1, days: clampDays($('ls-days').value), prefs: $('ls-prefs').value.trim().slice(0, 300), useProds });
     else if (from) copyItems(from, id, useProds);
   }
 });
@@ -1286,16 +1328,44 @@ $('prods').addEventListener('click', (e) => {
 });
 
 
-// ---------- generar la lista desde el menú de la dieta ----------
+// ---------- plan del mes y listas desde la dieta ----------
 const GEN = new Map(); // listId → { msg, error, opts }
+let PLANGEN = null;    // { msg } | { error } mientras se crea el plan
 const clampDays = (v) => Math.min(7, Math.max(1, Math.round(Number(v) || 3)));
 const MEALS = [['desayuno', 'Desayuno'], ['media', 'Media mañana'], ['comida', 'Comida'], ['merienda', 'Merienda'], ['cena', 'Cena']];
-
+const pad2 = (n) => String(n).padStart(2, '0');
+const isoDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+function planDate(plan, n) {
+  const [y, m, d] = String(plan.startDate || isoDate(new Date())).split('-').map(Number);
+  return new Date(y, m - 1, d + n - 1);
+}
+const fmtDay = (d) => d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+const dayLabel = (plan, n) => `Día ${n} · ${fmtDay(planDate(plan, n))}`;
+const planLen = (plan) => (Array.isArray(plan?.days) ? plan.days.length : 0);
+const planLists = (plan) => [...S.lists.values()].filter((l) => plan && l.planId === plan.id && Array.isArray(l.planDays));
+function coverage(plan) {
+  const by = new Map();
+  for (const l of planLists(plan)) for (let d = l.planDays[0]; d <= l.planDays[1]; d++) by.set(d, l);
+  return by;
+}
+function nextDay(plan) {
+  const ends = planLists(plan).map((l) => l.planDays[1]);
+  const n = ends.length ? Math.max(...ends) + 1 : 1;
+  return Math.min(n, Math.max(1, planLen(plan)));
+}
+const getDiet = async () => String(S.config.get('diet')?.text || '') || (await loadDiet());
 async function loadDiet() {
   try { const snap = await S.db.doc('config/diet').get(); return snap.exists ? String(snap.data().text || '') : ''; } catch { return ''; }
 }
+const errMsg = (e, what) => ({
+  cancelled: 'Cancelado.', not_granted: 'No has permitido que la página use Claude.',
+  rate_limited: 'Has llegado al límite de uso de Claude. Prueba más tarde.', unavailable: 'Claude no está disponible en esta página.',
+  invalid_json: `Claude no devolvió ${what} con un formato válido.`, no_diet: 'Falta el texto de la dieta: pulsa 📄 Dieta y pégalo.',
+}[e?.code] || `No se pudo generar ${what}.`);
+
+// --- dieta (texto) ---
 $('diet-open').addEventListener('click', async () => {
-  $('diet-text').value = await loadDiet();
+  $('diet-text').value = await getDiet();
   $('d-diet').showModal();
 });
 $('f-diet').addEventListener('submit', async (e) => {
@@ -1303,41 +1373,174 @@ $('f-diet').addEventListener('submit', async (e) => {
   const text = $('diet-text').value.trim();
   $('d-diet').close();
   await write('config/diet', (ref) => ref.set({ text, updatedAt: Date.now() })).catch(() => {});
-  toast('Menú guardado');
+  toast('Dieta guardada');
 });
+
+// --- plan del mes ---
+function planPrompt(diet, { days, prefs, startDate }) {
+  const plan = { startDate };
+  const cal = Array.from({ length: days }, (_, i) => `Día ${i + 1} = ${planDate(plan, i + 1).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}`);
+  return `Eres un planificador de menús. Abajo está el documento de la dieta de la persona: para cada comida hay varias opciones con ingredientes y gramos.
+
+Tarea: haz el plan de comidas de ${days} días.
+- Cada día lleva: "desayuno" (de DESAYUNOS), "media" y "merienda" (de MEDIA MAÑANA o MERIENDA) y "comida" y "cena" (de sus apartados).
+- Escribe el nombre del plato tal como sale en el documento, sin «Opción N».
+- Reparte todas las opciones a lo largo del plan. No repitas el mismo plato más de 2 días seguidos; la comida sí puede repetirse 2 días seguidos (tupper).
+- Piensa en semanas (días 1–7, 8–14, …): dentro de una semana prefiere platos que compartan ingredientes frescos, para comprar poco y que no se estropee nada.
+${prefs ? `- Preferencias de la persona (tienen prioridad): ${prefs}\n` : ''}
+Responde SOLO con un objeto JSON: {"days": [{"desayuno": "…", "media": "…", "comida": "…", "merienda": "…", "cena": "…"}, … ${days} en total]}
+
+CALENDARIO:
+${cal.join('\n')}
+
+DOCUMENTO DE LA DIETA:
+${diet}`;
+}
+async function generatePlan(opts, onMsg = () => {}) {
+  const diet = await getDiet();
+  if (!diet) throw { code: 'no_diet' };
+  const sample = await getSample();
+  if (!sample) throw { code: 'unavailable' };
+  onMsg(`Claude está preparando el plan de ${opts.days} días… puede tardar un par de minutos.`);
+  const out = await sample.json(planPrompt(diet, opts));
+  const days = (Array.isArray(out?.days) ? out.days : []).slice(0, 31)
+    .map((d) => Object.fromEntries(MEALS.map(([k]) => [k, String(d?.[k] || '').slice(0, 160)])))
+    .filter((d) => MEALS.some(([k]) => d[k]));
+  if (days.length < Math.min(7, opts.days)) throw { code: 'invalid_json' };
+  const plan = { id: newId('pl'), startDate: opts.startDate, days, prefs: opts.prefs || '', createdAt: Date.now() };
+  await write('config/plan', (ref) => ref.set(plan));
+  S.config.set('plan', plan);
+  return plan;
+}
+$('plan-new').addEventListener('click', () => {
+  $('pl-start').value = isoDate(new Date());
+  $('pl-days').value = 30;
+  $('pl-prefs').value = S.config.get('plan')?.prefs || '';
+  $('pl-warn').hidden = !S.config.get('plan');
+  $('d-plan').showModal();
+});
+$('f-plan').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const opts = { startDate: $('pl-start').value || isoDate(new Date()), days: Math.min(31, Math.max(7, Math.round(Number($('pl-days').value) || 30))), prefs: $('pl-prefs').value.trim().slice(0, 300) };
+  $('d-plan').close();
+  PLANGEN = { msg: 'Preparando…' }; render();
+  try {
+    await generatePlan(opts, (msg) => { PLANGEN = { msg }; render(); });
+    PLANGEN = null; render();
+    toast('Plan listo');
+  } catch (err) {
+    PLANGEN = { error: errMsg(err, 'el plan'), opts }; render();
+  }
+});
+$('plan-shop').addEventListener('click', () => openList(null));
+
+function renderPlan() {
+  document.title = 'Plan de comidas · Cesta';
+  const plan = S.config.get('plan');
+  const n = planLen(plan);
+  $('plan-sub').textContent = n ? `${n} días · desde ${fmtDay(planDate(plan, 1))}` : 'Sin plan';
+  $('plan-gen').hidden = !PLANGEN;
+  if (PLANGEN) $('plan-gen').textContent = PLANGEN.error || PLANGEN.msg;
+  $('plan-shop').hidden = !n;
+  $('plan-new').textContent = n ? '🔄 Nuevo plan' : '✨ Crear plan del mes';
+  if (!n) {
+    $('plan-days').innerHTML = '<p class="empty">Claude reparte las opciones de tu dieta en un plan de un mes. Luego haces la compra por tramos de 1 a 7 días.</p>';
+    return;
+  }
+  const cov = coverage(plan);
+  const today = isoDate(new Date());
+  $('plan-days').innerHTML = plan.days.map((d, i) => {
+    const day = i + 1;
+    const l = cov.get(day);
+    const isToday = isoDate(planDate(plan, day)) === today;
+    return `<div class="day${isToday ? ' today' : ''}"><b>${esc(dayLabel(plan, day))}${isToday ? ' · hoy' : ''}
+      ${l ? `<a class="badge" href="#${esc(l.id)}">🛒 ${esc(l.name)}</a>` : ''}</b>
+      <dl>${MEALS.filter(([k]) => d[k]).map(([k, lb]) => `<dt>${lb}</dt><dd>${esc(d[k])}</dd>`).join('')}</dl></div>`;
+  }).join('');
+}
+
+// --- diálogo de nueva lista: tramo del plan ---
+let autoName = '';
+function fillGenFields() {
+  const plan = S.config.get('plan');
+  const n = planLen(plan);
+  $('ls-start-wrap').hidden = !n;
+  if (n) {
+    const cov = coverage(plan);
+    const cur = Number($('ls-start').value) || nextDay(plan);
+    $('ls-start').innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i + 1}">${esc(dayLabel(plan, i + 1))}${cov.has(i + 1) ? ' · ya en lista' : ''}</option>`).join('');
+    $('ls-start').value = String(Math.min(cur, n));
+  }
+  updateAutoName();
+}
+function updateAutoName() {
+  if ($('ls-name').value && $('ls-name').value !== autoName) return;
+  const plan = S.config.get('plan');
+  const days = clampDays($('ls-days').value);
+  if (planLen(plan)) {
+    const s = Number($('ls-start').value) || 1;
+    const e = Math.min(planLen(plan), s + days - 1);
+    autoName = `Compra ${fmtDay(planDate(plan, s))}${e > s ? ` – ${fmtDay(planDate(plan, e))}` : ''}`;
+  } else autoName = `Dieta – ${days} días`;
+  $('ls-name').value = autoName;
+}
 $('ls-from').addEventListener('change', () => {
-  const gen = $('ls-from').value === '__diet';
-  $('ls-gen').hidden = !gen;
-  if (gen && !$('ls-name').value) $('ls-name').value = `Dieta – ${$('ls-days').value} días`;
+  $('ls-gen').hidden = $('ls-from').value !== '__diet';
+  if ($('ls-from').value === '__diet') fillGenFields();
 });
-$('ls-days').addEventListener('input', () => {
-  if (/^Dieta – \d+ días$/.test($('ls-name').value)) $('ls-name').value = `Dieta – ${clampDays($('ls-days').value)} días`;
-});
+$('ls-days').addEventListener('input', updateAutoName);
+$('ls-start').addEventListener('change', updateAutoName);
 
 function renderMenu(list) {
   const m = Array.isArray(list.menu) ? list.menu : [];
   const open = $('l-menu').querySelector('details')?.open;
   $('l-menu').innerHTML = m.length ? `<details class="menu"${open ? ' open' : ''}><summary>🍽️ Menú de ${m.length} día(s)</summary>
-    ${m.map((d, n) => `<div class="day"><b>Día ${n + 1}</b><dl>${MEALS.filter(([k]) => d[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(d[k])}</dd>`).join('')}</dl></div>`).join('')}
+    ${m.map((d, n) => `<div class="day"><b>${esc(d.label || `Día ${n + 1}`)}</b><dl>${MEALS.filter(([k]) => d[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(d[k])}</dd>`).join('')}</dl></div>`).join('')}
     ${list.menuNote ? `<p class="mut">${esc(list.menuNote)}</p>` : ''}</details>` : '';
 }
 
-function genPrompt(diet, { days, prefs, useProds }) {
+// --- lista de la compra para un tramo del plan ---
+function listPrompt(diet, plan, { s, e, w, prefs, useProds }) {
+  const N = planLen(plan);
+  const fmtMeals = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => {
+    const d = plan.days[from + i - 1];
+    return `${dayLabel(plan, from + i)}: ${MEALS.filter(([k]) => d[k]).map(([k, l]) => `${l}: ${d[k]}`).join(' | ')}`;
+  }).join('\n');
+  const stock = [];
+  for (const l of planLists(plan)) {
+    for (const it of itemsOf(l.id)) {
+      if ((it.coversUntil || l.planDays[1]) >= s && l.planDays[0] < s) {
+        stock.push(`- ${it.ingredient || it.name} (${[it.count > 1 ? `${it.count} x` : '', it.amount].filter(Boolean).join(' ') || 'sin cantidad'}): cubre hasta el día ${it.coversUntil || l.planDays[1]}${it.checked ? '' : ' (aún sin marcar como comprado)'}`);
+      }
+    }
+  }
   const prods = useProds ? [...S.products.values()].filter((p) => p.verdict?.fit !== 'evitar').map((p) => ({
     id: p.id, producto: prodTitle(p), envase: p.size || '', sustituye_a: (p.substitutes || []).filter((x) => x.keep !== false).map((x) => x.for),
   })) : [];
   const known = [...S.catalog.values()].sort((a, b) => (b.timesBought || 0) - (a.timesBought || 0)).slice(0, 80).map((c) => c.name);
-  return `Eres un planificador de compras. Abajo está el documento de la dieta de la persona: para cada comida del día hay varias opciones con ingredientes y gramos.
+  return `Eres un planificador de compras para Tesco Irlanda. La persona sigue un plan de comidas de ${N} días sacado de su dieta (documento abajo, con los gramos de cada plato).
 
-Tarea: planifica ${days} día(s) y calcula la lista de la compra para Tesco Irlanda.
-- Cada día: un desayuno, una media mañana, una comida, una merienda y una cena, elegidos de las opciones del documento. Varía las opciones entre días, pero reutiliza ingredientes para que la compra sea corta y no sobre comida perecedera.
-- Suma las cantidades de cada ingrediente de todos los días y conviértelas en lo que se compra: envases o piezas típicos de un supermercado irlandés (p. ej. «2 paquetes de 300 g», «6 huevos», «1 bote»).
-- Junta un mismo ingrediente en una sola línea. No incluyas sal, pimienta, especias secas, agua, café ni edulcorante, salvo que las preferencias digan lo contrario; el aceite de oliva sí.
-${prefs ? `- Preferencias de esta compra (tienen prioridad): ${prefs}\n` : ''}${prods.length ? `- La persona tiene PRODUCTOS GUARDADOS (abajo). Cuando un ingrediente se cubra con uno de ellos, usa ese producto: pon su "id" en "productId" y su nombre exacto en "name". Calcula "count" con el tamaño de su envase.\n` : ''}${known.length ? `- Si un artículo coincide con uno de los NOMBRES YA USADOS, escribe ese nombre exacto.\n` : ''}
+Tarea: la lista de la compra para los DÍAS ${s} a ${e} del plan.
+
+Cómo calcular:
+1. Suma los gramos de cada ingrediente de los platos de los días ${s}–${e} según el documento. Junta un mismo ingrediente en una sola línea.
+2. Resta lo que ya hay en casa (YA COMPRADO) si cubre esos días.
+3. Decide hasta qué día del plan cubre cada compra ("coversUntilDay", entre ${e} y ${N}):
+   - Frescos que se estropean en pocos días (fruta, verdura, hojas de ensalada, pan fresco, pescado fresco): solo para los días ${s}–${e}; coversUntilDay = ${e}.
+   - Lo que aguanta una semana o se congela bien (carne y pollo frescos, carne picada, huevos, yogures, quesos, fiambres envasados, pan de molde, tortillas): si el envase habitual alcanza o compensa (p. ej. un paquete de 1 kg de pollo), compra para cubrir también los días siguientes hasta como mucho el día ${w}, según lo que pida el menú de esos días (abajo). Si no compensa, solo para ${s}–${e}.
+   - Despensa y congelados (arroz, pasta, legumbres y conservas, botes, aceite, avena, proteína en polvo, crema de cacahuete, verduras congeladas): un envase normal; coversUntilDay = el último día del plan que cubre ese envase según el consumo del menú (puede pasar del día ${w}).
+4. Pasa cada cantidad a lo que se compra en un supermercado irlandés: envases o piezas típicos («2 paquetes de 300 g», «6 huevos», «1 bote de 400 g»).
+5. No incluyas sal, pimienta, especias secas, agua, café ni edulcorante, salvo que lo pidan las preferencias; el aceite de oliva sí.
+${prefs ? `6. Preferencias de esta compra (tienen prioridad): ${prefs}\n` : ''}${prods.length ? `- PRODUCTOS GUARDADOS: cuando un ingrediente se cubra con uno, usa ese producto: su "id" en "productId" y su nombre exacto en "name"; calcula "count" con su envase.\n` : ''}${known.length ? `- Si un artículo coincide con uno de los NOMBRES YA USADOS, escribe ese nombre exacto.\n` : ''}
 Responde SOLO con un objeto JSON:
-{"menu": [{"desayuno": "texto corto", "media": "…", "comida": "…", "merienda": "…", "cena": "…"}  (uno por día, ${days} en total)],
- "items": [{"name": "nombre del artículo para la lista", "ingredient": "ingrediente tal como sale en la dieta", "amount": "cantidad a comprar en texto", "count": número de unidades o envases, "category": "uno de: ${CATS.map((c) => c.id).join(', ')}", "productId": "id de producto guardado o null", "note": "para qué platos, muy breve"}],
- "note": "1 frase con cualquier aviso, o \\"\\""}
+{"items": [{"name": "artículo", "ingredient": "ingrediente tal como sale en la dieta", "amount": "cantidad a comprar en texto", "count": número de unidades o envases, "category": "uno de: ${CATS.map((c) => c.id).join(', ')}", "productId": "id o null", "coversUntilDay": número, "note": "para qué platos, muy breve"}],
+ "note": "1 frase con avisos útiles (p. ej. qué congelar), o \\"\\""}
+
+MENÚ DE LOS DÍAS ${s}–${e} (lo que hay que cubrir):
+${fmtMeals(s, e)}
+${w > e ? `\nMENÚ DE LOS DÍAS ${e + 1}–${w} (solo para decidir si compensa comprar ya lo que aguanta):\n${fmtMeals(e + 1, w)}\n` : ''}
+YA COMPRADO EN LISTAS ANTERIORES:
+${stock.length ? stock.join('\n') : '- nada'}
 ${prods.length ? `\nPRODUCTOS GUARDADOS:\n${JSON.stringify(prods)}\n` : ''}${known.length ? `\nNOMBRES YA USADOS:\n${known.join(' | ')}\n` : ''}
 DOCUMENTO DE LA DIETA:
 ${diet}`;
@@ -1345,49 +1548,56 @@ ${diet}`;
 
 async function generateFromDiet(listId, opts) {
   const set = (v) => { GEN.set(listId, { ...v, opts }); render(); };
-  set({ msg: `Claude está preparando el menú de ${opts.days} día(s) y la lista… puede tardar un minuto.` });
+  set({ msg: 'Preparando…' });
   try {
-    const diet = await loadDiet();
-    if (!diet) {
-      GEN.delete(listId); render();
-      toast('Primero guarda el menú de la dieta (🍽️ en la pantalla principal)');
-      return;
+    const diet = await getDiet();
+    if (!diet) throw { code: 'no_diet' };
+    let plan = S.config.get('plan');
+    if (!planLen(plan)) {
+      plan = await generatePlan({ startDate: isoDate(new Date()), days: 30, prefs: '' },
+        (msg) => set({ msg: `No tenías plan del mes: ${msg[0].toLowerCase()}${msg.slice(1)}` }));
+      opts = { ...opts, start: 1 };
     }
+    const N = planLen(plan);
+    const s = Math.min(N, Math.max(1, opts.start || 1));
+    const e = Math.min(N, s + opts.days - 1);
+    const w = Math.min(N, s + 6);
+    set({ msg: `Claude está calculando la compra de los días ${s}–${e}… puede tardar un minuto.` });
     const sample = await getSample();
     if (!sample) throw { code: 'unavailable' };
-    const out = await sample.json(genPrompt(diet, opts));
+    const out = await sample.json(listPrompt(diet, plan, { s, e, w, prefs: opts.prefs, useProds: opts.useProds }));
     const raw = Array.isArray(out?.items) ? out.items : [];
     if (!raw.length) throw { code: 'invalid_json' };
     const now = Date.now();
-    let fromProds = 0;
+    let fromProds = 0, longer = 0;
     await Promise.all(raw.slice(0, 80).map((r, n) => {
       const p = r?.productId && S.products.get(String(r.productId));
       let name = String(r?.name || r?.ingredient || '').trim().slice(0, 120);
       if (p) { name = prodTitle(p).slice(0, 120); fromProds++; }
       if (!name) return null;
       const key = nameKey(name);
-      const count = Math.min(99, Math.max(1, Math.round(Number(r?.count) || 1)));
+      const until = Math.min(N, Math.max(e, Math.round(Number(r?.coversUntilDay) || e)));
+      if (until > e) longer++;
+      const note = [String(r?.note || '').trim(), until > e ? `Cubre hasta el día ${until} (${fmtDay(planDate(plan, until))})` : '']
+        .filter(Boolean).join(' · ').slice(0, 300);
       const item = {
         listId, name, nameKey: key, ingredient: String(r?.ingredient || name).slice(0, 120),
-        productId: p ? p.id : null, amount: String(r?.amount || '').slice(0, 60), count,
+        productId: p ? p.id : null, amount: String(r?.amount || '').slice(0, 60),
+        count: Math.min(99, Math.max(1, Math.round(Number(r?.count) || 1))), coversUntil: until,
         unitPrice: S.catalog.get(docId(key))?.lastPrice ?? null,
         category: CAT.has(r?.category) ? r.category : (p && CAT.has(p.category) ? p.category : guessCat(key)),
-        note: String(r?.note || '').slice(0, 300), onOffer: false, checked: false, checkedAt: null, createdAt: now + n,
+        note, onOffer: false, checked: false, checkedAt: null, createdAt: now + n,
       };
       return write(`items/${newId('i')}`, (ref) => ref.set(item)).catch(() => {});
     }));
-    const menu = (Array.isArray(out?.menu) ? out.menu : []).slice(0, 7).map((d) =>
-      Object.fromEntries(MEALS.map(([k]) => [k, String(d?.[k] || '').slice(0, 200)])));
-    await write(`lists/${listId}`, (ref) => ref.update({ menu, menuNote: String(out?.note || '').slice(0, 300), updatedAt: Date.now() })).catch(() => {});
+    const menu = Array.from({ length: e - s + 1 }, (_, i) => ({ label: dayLabel(plan, s + i), ...plan.days[s + i - 1] }));
+    await write(`lists/${listId}`, (ref) => ref.update({
+      planId: plan.id, planDays: [s, e], menu, menuNote: String(out?.note || '').slice(0, 300), updatedAt: Date.now(),
+    })).catch(() => {});
     GEN.delete(listId); render();
-    toast(`Lista preparada: ${raw.length} artículos${fromProds ? `, ${fromProds} con tus productos` : ''}`);
-  } catch (e) {
-    const msg = {
-      cancelled: 'Generación cancelada.', not_granted: 'No has permitido que la página use Claude.',
-      rate_limited: 'Has llegado al límite de uso de Claude. Prueba más tarde.', unavailable: 'Claude no está disponible en esta página.',
-      invalid_json: 'Claude no devolvió una lista válida.',
-    }[e?.code] || 'No se pudo generar la lista.';
-    set({ error: msg });
+    toast(`Lista preparada: ${raw.length} artículos${fromProds ? `, ${fromProds} con tus productos` : ''}${longer ? `, ${longer} para más días` : ''}`);
+  } catch (err) {
+    set({ error: errMsg(err, 'la lista') });
   }
 }
 $('tiles').parentElement.addEventListener('click', (e) => {
@@ -1395,7 +1605,7 @@ $('tiles').parentElement.addEventListener('click', (e) => {
   const listId = S.route?.list;
   const g = GEN.get(listId);
   if (g?.opts && !itemsOf(listId).length) generateFromDiet(listId, g.opts);
-  else GEN.delete(listId), render();
+  else { GEN.delete(listId); render(); }
 });
 
 $('prods-back').addEventListener('click', (e) => { e.preventDefault(); location.hash = S.lastList && S.lists.has(S.lastList) ? S.lastList : ''; });
@@ -1424,7 +1634,7 @@ async function start() {
       S.ready[name] = true;
       if (S.ready.lists && S.ready.items) { clearTimeout(timer); if (!S.readOnly) banner(''); }
     }
-    if (name === 'products') { if (S.route?.prods) render(); if ($('d-item').open) renderItemSubs(); } else if (name !== 'catalog') render();
+    if (name === 'config') { if (S.route?.plan) render(); } else if (name === 'products') { if (S.route?.prods) render(); if ($('d-item').open) renderItemSubs(); } else if (name !== 'catalog') render();
   }, (err) => {
     clearTimeout(timer);
     S.ready[name] = true;
@@ -1435,6 +1645,7 @@ async function start() {
   sub('items', S.items);
   sub('catalog', S.catalog);
   sub('products', S.products);
+  sub('config', S.config);
   route();
 }
 start();
