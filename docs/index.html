@@ -1495,6 +1495,15 @@ function parseIngredient(raw) {
 }
 
 /** Lee el texto de la dieta: apartados (#) y «Opción N: Plato — ingredientes» (o «Ingredientes:» en otra línea). */
+/** Limpia la línea de ingredientes: quita los «(Tip: …)» y separa «Salsa: a + b + c» en ingredientes. */
+function cleanIngredientLine(t) {
+  return String(t)
+    .replace(/\s*\.?\s*\(\s*tip\b[^)]*\)/gi, '')
+    .replace(/[.,]?\s*salsa\s*:\s*([^.]*)/i, (m, x) => ', ' + x.split(/\s*\+\s*/).map((p) => p
+      .replace(/^(\d+)\s*(cucharadas?|cucharaditas?)\s+de\s+(.+)$/i, (_, n, u, what) => `${what} (${n * (/ita/i.test(u) ? 5 : 15)}g - ${n} ${u})`)).join(', '))
+    .replace(/[\s.]+$/, '');
+}
+
 function parseDiet(text) {
   const dishes = [];
   let sec = null, cur = null;
@@ -1515,11 +1524,11 @@ function parseDiet(text) {
       const [title, rest] = op[2].split(/\s+[—–]\s+/);
       cur = { id: `${sec}-${op[1]}`, sec, n: Number(op[1]), title: title.trim().replace(/[.:]$/, ''), ingredients: [] };
       dishes.push(cur);
-      if (rest) cur.ingredients = splitTop(rest).map(parseIngredient);
+      if (rest) cur.ingredients = splitTop(cleanIngredientLine(rest)).map(parseIngredient);
       continue;
     }
     const ing = line.match(/^ingredientes\s*:\s*(.+)$/i);
-    if (ing && cur && !cur.ingredients.length) cur.ingredients = splitTop(ing[1]).map(parseIngredient);
+    if (ing && cur && !cur.ingredients.length) cur.ingredients = splitTop(cleanIngredientLine(ing[1])).map(parseIngredient);
   }
   return dishes.filter((d) => d.ingredients.length);
 }
