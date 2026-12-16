@@ -71,13 +71,13 @@ claude-share,claude-people{--claude-color:var(--brand-ink);--claude-background:t
 .btn.sm{min-height:36px;padding:.3rem .85rem;font-size:.85rem}
 .fab{position:fixed;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom,0px));z-index:4;border:0;border-radius:999px;min-height:52px;padding:.9rem 1.3rem;font-weight:750;cursor:pointer;background:var(--brand);color:var(--brand-ink);box-shadow:0 6px 18px rgb(0 0 0/.25)}
 
-dialog{width:min(100%,520px);max-width:100%;max-height:min(90vh,calc(100dvh - 1rem));margin:auto auto 0;padding:0;border:0;border-radius:20px 20px 0 0;background:var(--surface);color:var(--ink);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+dialog{width:min(calc(100% - 1rem),520px);max-width:100%;max-height:min(78vh,calc(100dvh - 9rem));margin:max(.5rem,env(safe-area-inset-top,0px)) auto auto;padding:0;border:0;border-radius:20px;background:var(--surface);color:var(--ink);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 @media(min-width:640px){dialog{margin:auto;border-radius:20px}}
 dialog::backdrop{background:rgb(0 0 0/.45)}
 dialog form{display:grid;gap:.8rem;padding:1.2rem 1.2rem 0}
 dialog h2{margin:0;font-size:1.15rem}
 dialog h2:focus{outline:none}
-.dh{display:flex;align-items:center;justify-content:space-between}
+.dh{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2;margin:-1.2rem -1.2rem 0;padding:.9rem 1.2rem .6rem;background:var(--surface)}
 label{display:grid;gap:.3rem;font-size:.85rem;color:var(--muted)}
 label textarea{width:100%;min-height:50vh;padding:.65rem .8rem;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px;resize:vertical}
 label input,label select{width:100%;padding:.65rem .8rem;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
@@ -86,7 +86,7 @@ label.ck input{width:1.25rem;height:1.25rem}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem;align-items:end}
 .row .nw input{width:6.5rem}
 /* Botones siempre visibles al pie del diálogo, aunque el contenido no quepa */
-.acts{position:sticky;bottom:0;z-index:1;display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin:0 -1.2rem;padding:.75rem 1.2rem calc(.9rem + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line)}
+.acts{position:sticky;bottom:0;z-index:1;display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin:0 -1.2rem;padding:.75rem 1.2rem .9rem;background:var(--surface);border-top:1px solid var(--line)}
 .mut{color:var(--muted);margin:0;font-size:.9rem}
 .hist{font-size:.88rem}
 .hist:empty{display:none}
